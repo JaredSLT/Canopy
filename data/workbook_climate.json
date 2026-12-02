@@ -1,0 +1,964 @@
+[
+ {
+  "stage": "Seedling/Clone",
+  "hours": 18,
+  "rh": [
+   69.0,
+   75.0,
+   false
+  ],
+  "vpd": [
+   0.8,
+   1.0,
+   false
+  ],
+  "day": [
+   75.0,
+   80.0,
+   false
+  ],
+  "night": [
+   68.0,
+   72.0,
+   false
+  ],
+  "root": [
+   68.0,
+   72.0,
+   false
+  ],
+  "co2": [
+   400.0,
+   400.0,
+   true
+  ],
+  "ach": [
+   20.0,
+   30.0,
+   false
+  ],
+  "ppfd": [
+   100.0,
+   300.0,
+   false
+  ],
+  "ppfd_co2": [
+   100.0,
+   300.0,
+   false
+  ],
+  "dli": [
+   6.0,
+   19.0,
+   false
+  ],
+  "dli_co2": [
+   6.0,
+   19.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.2,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.2,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ },
+ {
+  "stage": "Early Growth",
+  "hours": 18,
+  "rh": [
+   70.0,
+   76.0,
+   false
+  ],
+  "vpd": [
+   0.8,
+   1.0,
+   false
+  ],
+  "day": [
+   76.0,
+   82.0,
+   false
+  ],
+  "night": [
+   69.0,
+   73.0,
+   false
+  ],
+  "root": [
+   68.0,
+   72.0,
+   false
+  ],
+  "co2": [
+   400.0,
+   400.0,
+   true
+  ],
+  "ach": [
+   20.0,
+   30.0,
+   false
+  ],
+  "ppfd": [
+   200.0,
+   350.0,
+   false
+  ],
+  "ppfd_co2": [
+   200.0,
+   400.0,
+   false
+  ],
+  "dli": [
+   13.0,
+   23.0,
+   false
+  ],
+  "dli_co2": [
+   13.0,
+   26.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.2,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.2,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ },
+ {
+  "stage": "Early Growth",
+  "hours": 18,
+  "rh": [
+   66.0,
+   77.0,
+   false
+  ],
+  "vpd": [
+   0.8,
+   1.2,
+   false
+  ],
+  "day": [
+   77.0,
+   83.0,
+   false
+  ],
+  "night": [
+   70.0,
+   74.0,
+   false
+  ],
+  "root": [
+   68.0,
+   73.0,
+   false
+  ],
+  "co2": [
+   800.0,
+   1000.0,
+   false
+  ],
+  "ach": [
+   25.0,
+   35.0,
+   false
+  ],
+  "ppfd": [
+   300.0,
+   450.0,
+   false
+  ],
+  "ppfd_co2": [
+   400.0,
+   550.0,
+   false
+  ],
+  "dli": [
+   19.0,
+   29.0,
+   false
+  ],
+  "dli_co2": [
+   26.0,
+   36.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.2,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.2,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ },
+ {
+  "stage": "Late Growth",
+  "hours": 18,
+  "rh": [
+   64.0,
+   78.0,
+   false
+  ],
+  "vpd": [
+   0.8,
+   1.3,
+   false
+  ],
+  "day": [
+   78.0,
+   84.0,
+   false
+  ],
+  "night": [
+   70.0,
+   75.0,
+   false
+  ],
+  "root": [
+   68.0,
+   74.0,
+   false
+  ],
+  "co2": [
+   800.0,
+   1200.0,
+   false
+  ],
+  "ach": [
+   30.0,
+   40.0,
+   false
+  ],
+  "ppfd": [
+   400.0,
+   550.0,
+   false
+  ],
+  "ppfd_co2": [
+   450.0,
+   600.0,
+   false
+  ],
+  "dli": [
+   26.0,
+   36.0,
+   false
+  ],
+  "dli_co2": [
+   29.0,
+   39.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.2,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.2,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ },
+ {
+  "stage": "Early Bloom",
+  "hours": 12,
+  "rh": [
+   62.0,
+   73.0,
+   false
+  ],
+  "vpd": [
+   0.9,
+   1.3,
+   false
+  ],
+  "day": [
+   76.0,
+   82.0,
+   false
+  ],
+  "night": [
+   68.0,
+   73.0,
+   false
+  ],
+  "root": [
+   68.0,
+   73.0,
+   false
+  ],
+  "co2": [
+   1000.0,
+   1400.0,
+   false
+  ],
+  "ach": [
+   30.0,
+   45.0,
+   false
+  ],
+  "ppfd": [
+   550.0,
+   750.0,
+   false
+  ],
+  "ppfd_co2": [
+   650.0,
+   850.0,
+   false
+  ],
+  "dli": [
+   24.0,
+   32.0,
+   false
+  ],
+  "dli_co2": [
+   28.0,
+   37.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.2,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.2,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ },
+ {
+  "stage": "Early Bloom",
+  "hours": 12,
+  "rh": [
+   57.0,
+   69.0,
+   false
+  ],
+  "vpd": [
+   1.0,
+   1.4,
+   false
+  ],
+  "day": [
+   75.0,
+   81.0,
+   false
+  ],
+  "night": [
+   67.0,
+   72.0,
+   false
+  ],
+  "root": [
+   67.0,
+   73.0,
+   false
+  ],
+  "co2": [
+   1200.0,
+   1500.0,
+   false
+  ],
+  "ach": [
+   35.0,
+   50.0,
+   false
+  ],
+  "ppfd": [
+   650.0,
+   850.0,
+   false
+  ],
+  "ppfd_co2": [
+   750.0,
+   1000.0,
+   false
+  ],
+  "dli": [
+   28.0,
+   37.0,
+   false
+  ],
+  "dli_co2": [
+   32.0,
+   43.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.2,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.2,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ },
+ {
+  "stage": "Mid Bloom",
+  "hours": 12,
+  "rh": [
+   54.0,
+   64.0,
+   false
+  ],
+  "vpd": [
+   1.1,
+   1.4,
+   false
+  ],
+  "day": [
+   73.0,
+   79.0,
+   false
+  ],
+  "night": [
+   66.0,
+   71.0,
+   false
+  ],
+  "root": [
+   66.0,
+   72.0,
+   false
+  ],
+  "co2": [
+   1200.0,
+   1500.0,
+   false
+  ],
+  "ach": [
+   40.0,
+   55.0,
+   false
+  ],
+  "ppfd": [
+   750.0,
+   950.0,
+   false
+  ],
+  "ppfd_co2": [
+   900.0,
+   1200.0,
+   false
+  ],
+  "dli": [
+   32.0,
+   41.0,
+   false
+  ],
+  "dli_co2": [
+   39.0,
+   52.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.2,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.2,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ },
+ {
+  "stage": "Mid Bloom",
+  "hours": 12,
+  "rh": [
+   49.0,
+   63.0,
+   false
+  ],
+  "vpd": [
+   1.1,
+   1.5,
+   false
+  ],
+  "day": [
+   72.0,
+   78.0,
+   false
+  ],
+  "night": [
+   65.0,
+   70.0,
+   false
+  ],
+  "root": [
+   66.0,
+   71.0,
+   false
+  ],
+  "co2": [
+   1200.0,
+   1500.0,
+   false
+  ],
+  "ach": [
+   40.0,
+   55.0,
+   false
+  ],
+  "ppfd": [
+   800.0,
+   1000.0,
+   false
+  ],
+  "ppfd_co2": [
+   950.0,
+   1200.0,
+   false
+  ],
+  "dli": [
+   35.0,
+   43.0,
+   false
+  ],
+  "dli_co2": [
+   41.0,
+   52.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.2,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.2,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ },
+ {
+  "stage": "Mid Bloom",
+  "hours": 12,
+  "rh": [
+   49.0,
+   59.0,
+   false
+  ],
+  "vpd": [
+   1.2,
+   1.5,
+   false
+  ],
+  "day": [
+   72.0,
+   77.0,
+   false
+  ],
+  "night": [
+   65.0,
+   70.0,
+   false
+  ],
+  "root": [
+   66.0,
+   71.0,
+   false
+  ],
+  "co2": [
+   1000.0,
+   1200.0,
+   false
+  ],
+  "ach": [
+   35.0,
+   50.0,
+   false
+  ],
+  "ppfd": [
+   750.0,
+   900.0,
+   false
+  ],
+  "ppfd_co2": [
+   900.0,
+   1100.0,
+   false
+  ],
+  "dli": [
+   32.0,
+   39.0,
+   false
+  ],
+  "dli_co2": [
+   39.0,
+   48.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.2,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.2,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ },
+ {
+  "stage": "Late Bloom",
+  "hours": 12,
+  "rh": [
+   46.0,
+   57.0,
+   false
+  ],
+  "vpd": [
+   1.2,
+   1.5,
+   false
+  ],
+  "day": [
+   70.0,
+   76.0,
+   false
+  ],
+  "night": [
+   64.0,
+   69.0,
+   false
+  ],
+  "root": [
+   66.0,
+   70.0,
+   false
+  ],
+  "co2": [
+   800.0,
+   1000.0,
+   false
+  ],
+  "ach": [
+   30.0,
+   45.0,
+   false
+  ],
+  "ppfd": [
+   600.0,
+   800.0,
+   false
+  ],
+  "ppfd_co2": [
+   700.0,
+   950.0,
+   false
+  ],
+  "dli": [
+   26.0,
+   35.0,
+   false
+  ],
+  "dli_co2": [
+   30.0,
+   41.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.2,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.2,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ },
+ {
+  "stage": "Late Bloom",
+  "hours": 12,
+  "rh": [
+   42.0,
+   54.0,
+   false
+  ],
+  "vpd": [
+   1.2,
+   1.5,
+   false
+  ],
+  "day": [
+   68.0,
+   74.0,
+   false
+  ],
+  "night": [
+   63.0,
+   68.0,
+   false
+  ],
+  "root": [
+   66.0,
+   70.0,
+   false
+  ],
+  "co2": [
+   400.0,
+   800.0,
+   false
+  ],
+  "ach": [
+   25.0,
+   35.0,
+   false
+  ],
+  "ppfd": [
+   450.0,
+   650.0,
+   false
+  ],
+  "ppfd_co2": [
+   500.0,
+   700.0,
+   false
+  ],
+  "dli": [
+   19.0,
+   28.0,
+   false
+  ],
+  "dli_co2": [
+   22.0,
+   30.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.2,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.2,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ },
+ {
+  "stage": "Ripen",
+  "hours": 12,
+  "rh": [
+   37.0,
+   50.0,
+   false
+  ],
+  "vpd": [
+   1.2,
+   1.5,
+   false
+  ],
+  "day": [
+   65.0,
+   72.0,
+   false
+  ],
+  "night": [
+   62.0,
+   67.0,
+   false
+  ],
+  "root": [
+   66.0,
+   70.0,
+   false
+  ],
+  "co2": [
+   400.0,
+   400.0,
+   true
+  ],
+  "ach": [
+   20.0,
+   30.0,
+   false
+  ],
+  "ppfd": [
+   300.0,
+   450.0,
+   false
+  ],
+  "ppfd_co2": [
+   300.0,
+   500.0,
+   false
+  ],
+  "dli": [
+   13.0,
+   19.0,
+   false
+  ],
+  "dli_co2": [
+   13.0,
+   22.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.2,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.2,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ },
+ {
+  "stage": "Flush",
+  "hours": 12,
+  "rh": [
+   41.0,
+   58.0,
+   false
+  ],
+  "vpd": [
+   1.0,
+   1.4,
+   false
+  ],
+  "day": [
+   65.0,
+   72.0,
+   false
+  ],
+  "night": [
+   62.0,
+   67.0,
+   false
+  ],
+  "root": [
+   66.0,
+   70.0,
+   false
+  ],
+  "co2": [
+   400.0,
+   400.0,
+   true
+  ],
+  "ach": [
+   20.0,
+   30.0,
+   false
+  ],
+  "ppfd": [
+   200.0,
+   400.0,
+   false
+  ],
+  "ppfd_co2": [
+   200.0,
+   400.0,
+   false
+  ],
+  "dli": [
+   9.0,
+   17.0,
+   false
+  ],
+  "dli_co2": [
+   9.0,
+   17.0,
+   false
+  ],
+  "ph_hydro": [
+   5.5,
+   6.5,
+   false
+  ],
+  "ph_coco": [
+   5.8,
+   6.3,
+   false
+  ],
+  "ph_soil": [
+   6.2,
+   6.8,
+   false
+  ]
+ }
+]
