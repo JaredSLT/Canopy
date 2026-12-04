@@ -104,12 +104,18 @@ int tui_ask(tui_app *app, const char *title, const char *label, char *buf, int c
     CDKENTRY *entry;
     char *value;
     char copy[512];
+    char preset[512];
     EExitType exit_type;
     int locked;
     int width;
     EDisplayType kind = hidden ? vHMIXED : vMIXED;
     if (buf == NULL || cap < 2) {
         return TUI_PICK_BACK;
+    }
+    /* Callers pass the same buffer for the answer and the initial text. */
+    preset[0] = '\0';
+    if (initial != NULL && initial[0] != '\0') {
+        snprintf(preset, sizeof preset, "%s", initial);
     }
     buf[0] = '\0';
     width = cap - 1 > 32 ? 32 : cap - 1;
@@ -123,8 +129,8 @@ int tui_ask(tui_app *app, const char *title, const char *label, char *buf, int c
     if (entry == NULL) {
         return TUI_PICK_BACK;
     }
-    if (initial != NULL && initial[0] != '\0') {
-        setCDKEntryValue(entry, initial);
+    if (preset[0] != '\0') {
+        setCDKEntryValue(entry, preset);
     }
     setCDKEntryPreProcess(entry, keep_alive, app);
     arm_wait(entry);

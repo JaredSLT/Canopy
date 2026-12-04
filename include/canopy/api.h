@@ -97,13 +97,15 @@ int canopy_api_harvests(canopy_api *api, int64_t batch_id, canopy_harvest *out, 
 
 int canopy_api_scout_save(canopy_api *api, int64_t zone_id, int64_t plant_id, const char *label, int severity,
                           const char *action);
-int canopy_api_scouts(canopy_api *api, int64_t zone_id, int64_t plant_id, canopy_scout *out, int cap, int *count);
+int canopy_api_scouts(canopy_api *api, int64_t zone_id, int64_t plant_id, int zone_only, canopy_scout *out, int cap,
+                     int *count);
 
 int canopy_api_climate(canopy_api *api, int64_t room_id, canopy_climate_view *view);
 int canopy_api_climate_log(canopy_api *api, int64_t room_id, int64_t zone_id, int role, double display_value);
 
 int canopy_api_packages(canopy_api *api, canopy_package *out, int cap, int *count);
-int canopy_api_package_save(canopy_api *api, const char *name, double size_ml, int has_price, double price);
+int canopy_api_package_save(canopy_api *api, const char *name, double size_ml, double remaining_ml, int has_price,
+                           double price);
 
 int canopy_api_cost(canopy_api *api, int64_t batch_id, canopy_cost_view *view);
 int canopy_api_units(canopy_api *api, int unit_metric);
@@ -114,9 +116,10 @@ int canopy_api_operator_add(canopy_api *api, const char *name, const char *pin, 
 int canopy_api_operator_role(canopy_api *api, int64_t id, int role);
 int canopy_api_operator_pin(canopy_api *api, int64_t id, const char *pin);
 
-int canopy_api_alerts(canopy_api *api, canopy_alert *out, int cap, int *count);
+int canopy_api_alerts(canopy_api *api, int64_t room_id, canopy_alert *out, int cap, int *count, int *truncated);
 int canopy_api_alert_ack(canopy_api *api, int64_t id);
 int canopy_api_entities(canopy_api *api, canopy_entity *out, int cap, int *count);
+int canopy_api_entity_state(canopy_api *api, int64_t entity_id, char *state, int cap);
 int canopy_api_entity_map(canopy_api *api, const canopy_entity *entity);
 int canopy_api_arm(canopy_api *api, const char *pin);
 int canopy_api_command(canopy_api *api, const char *entity_id, const char *domain, const char *service,

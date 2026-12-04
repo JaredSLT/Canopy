@@ -821,8 +821,12 @@ int canopy_host_dispatch(canopy_store *store, canopy_clock *clock, canopy_transp
         int i;
         jnum(req, "zone_id", &zone_id);
         jnum(req, "plant_id", &plant_id);
-        if (store->scout_list == NULL
-            || store->scout_list(store->ctx, (int64_t)zone_id, (int64_t)plant_id, rows, 32, &count) != CANOPY_OK) {
+        {
+            double zone_only_num = 0;
+            jnum(req, "zone_only", &zone_only_num);
+            if (store->scout_list == NULL
+                || store->scout_list(store->ctx, (int64_t)zone_id, (int64_t)plant_id, zone_only_num != 0.0 ? 1 : 0, rows,
+                                      32, &count) != CANOPY_OK) {
             cJSON_Delete(arr);
             status = reply_status(response, cap, CANOPY_ERR_IO, "Could not list scout notes.");
         } else {
@@ -836,6 +840,7 @@ int canopy_host_dispatch(canopy_store *store, canopy_clock *clock, canopy_transp
                 cJSON_AddItemToArray(arr, item);
             }
             status = list_reply(response, cap, "Scout notes.", arr);
+        }
         }
     } else if (strcmp(op, "climate.log") == 0) {
         double room_id = 0;
@@ -899,12 +904,15 @@ int canopy_host_dispatch(canopy_store *store, canopy_clock *clock, canopy_transp
     } else if (strcmp(op, "packages.save") == 0) {
         double size_ml = 0;
         double price = 0;
+        double remaining_ml = 0;
         int has_price = jnum(req, "price", &price);
         if (!jnum(req, "size_ml", &size_ml)) {
             status = reply_status(response, cap, CANOPY_ERR_ARG, "A bottle needs a size in millilitres.");
+        } else if (!jnum(req, "remaining_ml", &remaining_ml)) {
+            status = reply_status(response, cap, CANOPY_ERR_ARG, "A bottle needs the remaining millilitres.");
         } else {
-            status = canopy_act_package_save(store, &slot->op, jstr(req, "name"), size_ml, has_price, price, msg,
-                                             (int)sizeof msg);
+            status = canopy_act_package_save(store, &slot->op, jstr(req, "name"), size_ml, remaining_ml, has_price, price,
+                                             msg, (int)sizeof msg);
             status = call_msg(response, cap, status, msg);
         }
     } else if (strcmp(op, "cost.read") == 0 && jnum(req, "batch_id", &number)) {
@@ -933,10 +941,10 @@ int canopy_host_dispatch(canopy_store *store, canopy_clock *clock, canopy_transp
         status = canopy_act_units(store, &slot->op, (int)number, msg, (int)sizeof msg);
         status = call_msg(response, cap, status, msg);
     } else if (strcmp(op, "rates.set") == 0) {
-        double hourly = slot->op.hourly_rate;
-        double kwh = slot->op.kwh_rate;
-        int has_hourly = slot->op.has_hourly;
-        int has_kwh = slot->op.has_kwh;
+        double hourly = 0;
+        double kwh = 0;
+        int has_hourly = 0;
+        int has_kwh = 0;
         if (jnum(req, "hourly_rate", &hourly)) {
             has_hourly = 1;
         }
@@ -975,17 +983,32 @@ int canopy_host_dispatch(canopy_store *store, canopy_clock *clock, canopy_transp
             status = reply_status(response, cap, CANOPY_ERR_ARG, "Choose a person and a role.");
         } else {
             status = canopy_act_operator_set_role(store, &slot->op, (int64_t)id, (int)role, msg, (int)sizeof msg);
+            if (status == CANOPY_OK && (int64_t)id == slot->op.id) {
+                slot->op.role = (int)role;
+            }
             status = call_msg(response, cap, status, msg);
         }
     } else if (strcmp(op, "operators.pin") == 0 && jnum(req, "id", &number)) {
         status = canopy_act_operator_set_pin(store, &slot->op, (int64_t)number, jstr(req, "pin"), msg, (int)sizeof msg);
+        if (status == CANOPY_OK && (int64_t)number == slot->op.id && store->operator_by_name != NULL) {
+            canopy_operator fresh;
+            if (store->operator_by_name(store->ctx, slot->op.name, &fresh) == CANOPY_OK) {
+                memcpy(slot->op.salt, fresh.salt, sizeof slot->op.salt);
+                memcpy(slot->op.pin_hash, fresh.pin_hash, sizeof slot->op.pin_hash);
+            }
+        }
         status = call_msg(response, cap, status, msg);
     } else if (strcmp(op, "alerts.list") == 0) {
         canopy_alert rows[32];
         cJSON *arr = cJSON_CreateArray();
+        cJSON *obj;
+        double room_id = 0;
         int count = 0;
+        int truncated = 0;
         int i;
-        if (store->alert_open == NULL || store->alert_open(store->ctx, rows, 32, &count) != CANOPY_OK) {
+        jnum(req, "room_id", &room_id);
+        if (store->alert_open == NULL
+            || store->alert_open(store->ctx, (int64_t)room_id, rows, 32, &count, &truncated) != CANOPY_OK) {
             cJSON_Delete(arr);
             status = reply_status(response, cap, CANOPY_ERR_IO, "Could not list alerts.");
         } else {
@@ -996,7 +1019,13 @@ int canopy_host_dispatch(canopy_store *store, canopy_clock *clock, canopy_transp
                 cJSON_AddNumberToObject(item, "unix_ms", (double)rows[i].unix_ms);
                 cJSON_AddItemToArray(arr, item);
             }
-            status = list_reply(response, cap, "Alerts.", arr);
+            obj = cJSON_CreateObject();
+            cJSON_AddBoolToObject(obj, "ok", 1);
+            cJSON_AddNumberToObject(obj, "status", CANOPY_OK);
+            cJSON_AddStringToObject(obj, "message", "Alerts.");
+            cJSON_AddNumberToObject(obj, "truncated", truncated ? 1 : 0);
+            cJSON_AddItemToObject(obj, "rows", arr);
+            status = finish(response, cap, obj);
         }
     } else if (strcmp(op, "alerts.ack") == 0 && jnum(req, "id", &number)) {
         status = canopy_act_alert_ack(store, &slot->op, (int64_t)number, msg, (int)sizeof msg);
@@ -1045,6 +1074,25 @@ int canopy_host_dispatch(canopy_store *store, canopy_clock *clock, canopy_transp
         }
         status = canopy_act_entity_map(store, &slot->op, &entity, msg, (int)sizeof msg);
         status = call_msg(response, cap, status, msg);
+    } else if (strcmp(op, "entities.state") == 0 && jnum(req, "id", &number)) {
+        canopy_sample sample;
+        const char *state = "no reading";
+        cJSON *obj;
+        memset(&sample, 0, sizeof sample);
+        if (store->latest_by_entity != NULL
+            && store->latest_by_entity(store->ctx, (int64_t)number, &sample) == CANOPY_OK) {
+            if (sample.gap) {
+                state = "unavailable";
+            } else if (sample.state_text[0] != '\0') {
+                state = sample.state_text;
+            }
+        }
+        obj = cJSON_CreateObject();
+        cJSON_AddBoolToObject(obj, "ok", 1);
+        cJSON_AddNumberToObject(obj, "status", CANOPY_OK);
+        cJSON_AddStringToObject(obj, "message", "State.");
+        cJSON_AddStringToObject(obj, "state", state);
+        status = finish(response, cap, obj);
     } else if (strcmp(op, "command.commit") == 0) {
         status = canopy_act_command(store, &slot->op, clock, transport, slot->armed, jstr(req, "entity_id"),
                                     jstr(req, "domain"), jstr(req, "service"), jstr(req, "value"), msg, (int)sizeof msg);

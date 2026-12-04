@@ -71,5 +71,10 @@ void fake_store_bind_extra(canopy_store *out);
 void fake_store_init(fake_store *s);
 void fake_store_bind(fake_store *s, canopy_store *out);
 void fake_store_bind_queries(canopy_store *out);
+int64_t fake_take_id(fake_store *s);
+int fake_fit_copy(char *dst, size_t cap, const char *src);
+int fake_alert_insert(void *ctx, int64_t entity_row, int64_t unix_ms, const char *message, int64_t *id);
+int fake_alert_open(void *ctx, int64_t room_id, canopy_alert *out, int cap, int *count, int *truncated);
+int fake_alert_ack(void *ctx, int64_t id);
 
 #endif

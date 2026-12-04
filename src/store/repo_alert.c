@@ -72,24 +72,31 @@ int canopy_repo_alert_insert(sqlite3 *db, int64_t entity_row, int64_t unix_ms, c
     return CANOPY_OK;
 }
 
-int canopy_repo_alert_open(sqlite3 *db, canopy_alert *out, int cap, int *count)
+int canopy_repo_alert_open(sqlite3 *db, int64_t room_id, canopy_alert *out, int cap, int *count, int *truncated)
 {
     sqlite3_stmt *stmt = NULL;
     int n = 0;
+    int more = 0;
     if (count == NULL) {
         return CANOPY_ERR_ARG;
     }
     *count = 0;
+    if (truncated != NULL) {
+        *truncated = 0;
+    }
     if (db == NULL || cap < 0 || (cap > 0 && out == NULL)) {
         return CANOPY_ERR_ARG;
     }
-    if (cap == 0) {
-        return CANOPY_OK;
-    }
-    if (prep(db, "SELECT " ALERT_COLS " FROM alert WHERE acked=0 ORDER BY unix_ms, id;", &stmt) != CANOPY_OK) {
+    if (prep(db,
+             "SELECT a.id, a.entity_row, a.unix_ms, a.message, a.acked FROM alert a "
+             "LEFT JOIN ha_entity e ON e.id=a.entity_row "
+             "WHERE a.acked=0 AND (?=0 OR e.room_id=?) ORDER BY a.unix_ms, a.id;",
+             &stmt) != CANOPY_OK) {
         return CANOPY_ERR_IO;
     }
-    while (n < cap) {
+    sqlite3_bind_int64(stmt, 1, room_id);
+    sqlite3_bind_int64(stmt, 2, room_id);
+    for (;;) {
         int rc = sqlite3_step(stmt);
         if (rc == SQLITE_DONE) {
             break;
@@ -99,11 +106,19 @@ int canopy_repo_alert_open(sqlite3 *db, canopy_alert *out, int cap, int *count)
             *count = n;
             return CANOPY_ERR_IO;
         }
-        read_alert(stmt, &out[n]);
-        n++;
+        if (n < cap) {
+            read_alert(stmt, &out[n]);
+            n++;
+        } else {
+            more = 1;
+            break;
+        }
     }
     sqlite3_finalize(stmt);
     *count = n;
+    if (truncated != NULL) {
+        *truncated = more;
+    }
     return CANOPY_OK;
 }
 

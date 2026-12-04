@@ -297,24 +297,31 @@ static void read_scout(sqlite3_stmt *stmt, canopy_scout *out)
     canopy_sql_text(out->action, sizeof out->action, stmt, 7);
 }
 
-int canopy_repo_scout_list(sqlite3 *db, int64_t zone_id, int64_t plant_id, canopy_scout *out, int cap, int *count)
+int canopy_repo_scout_list(sqlite3 *db, int64_t zone_id, int64_t plant_id, int zone_only, canopy_scout *out, int cap,
+                           int *count)
 {
     sqlite3_stmt *stmt = NULL;
     int n = 0;
     int rc;
+    const char *sql = zone_only
+        ? "SELECT id, zone_id, plant_id, operator_id, unix_time, label, severity, action FROM scout "
+          "WHERE zone_id=? AND plant_id=0 ORDER BY unix_time DESC, id DESC;"
+        : "SELECT id, zone_id, plant_id, operator_id, unix_time, label, severity, action FROM scout "
+          "WHERE (?=0 OR zone_id=?) AND (?=0 OR plant_id=?) ORDER BY unix_time DESC, id DESC;";
     if (db == NULL || count == NULL || (cap > 0 && out == NULL)) {
         return CANOPY_ERR_ARG;
     }
-    if (prep(db,
-             "SELECT id, zone_id, plant_id, operator_id, unix_time, label, severity, action FROM scout "
-             "WHERE (?=0 OR zone_id=?) AND (?=0 OR plant_id=?) ORDER BY unix_time DESC, id DESC;",
-             &stmt) != CANOPY_OK) {
+    if (prep(db, sql, &stmt) != CANOPY_OK) {
         return CANOPY_ERR_IO;
     }
-    sqlite3_bind_int64(stmt, 1, zone_id);
-    sqlite3_bind_int64(stmt, 2, zone_id);
-    sqlite3_bind_int64(stmt, 3, plant_id);
-    sqlite3_bind_int64(stmt, 4, plant_id);
+    if (zone_only) {
+        sqlite3_bind_int64(stmt, 1, zone_id);
+    } else {
+        sqlite3_bind_int64(stmt, 1, zone_id);
+        sqlite3_bind_int64(stmt, 2, zone_id);
+        sqlite3_bind_int64(stmt, 3, plant_id);
+        sqlite3_bind_int64(stmt, 4, plant_id);
+    }
     while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
         if (n < cap) {
             read_scout(stmt, &out[n]);

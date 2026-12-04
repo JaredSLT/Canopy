@@ -7,11 +7,13 @@ set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(CDK_ROOT "/home/deckardcain/Desktop/cdk-5.0-20260119" CACHE PATH "CDK 5.0 tree. Do not modify it.")
-set(VPD_CSV "/home/deckardcain/Desktop/Weed/VPD.csv" CACHE FILEPATH "VPD chart used by the oracle test")
+set(VPD_CSV "${CMAKE_SOURCE_DIR}/VPD.csv" CACHE FILEPATH "VPD chart used by the oracle test")
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(CURL REQUIRED IMPORTED_TARGET libcurl)
 pkg_check_modules(SQLITE3 REQUIRED IMPORTED_TARGET sqlite3)
+pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4)
+pkg_check_modules(CDK cdk)
 
 add_library(cjson STATIC third_party/cJSON/cJSON.c)
 target_include_directories(cjson PUBLIC third_party/cJSON)
@@ -41,14 +43,6 @@ target_include_directories(canopy_store PUBLIC include)
 target_compile_options(canopy_store PRIVATE ${CANOPY_WARN})
 target_link_libraries(canopy_store PUBLIC canopy_core PkgConfig::SQLITE3)
 
-file(GLOB UI_SRC CONFIGURE_DEPENDS src/ui/*.c)
-list(FILTER UI_SRC EXCLUDE REGEX ".*/cdk_shell\\.c$")
-add_library(canopy_ui STATIC ${UI_SRC})
-target_include_directories(canopy_ui PUBLIC include)
-target_include_directories(canopy_ui PRIVATE src/ui)
-target_compile_options(canopy_ui PRIVATE ${CANOPY_WARN})
-target_link_libraries(canopy_ui PUBLIC canopy_core)
-
 add_library(canopy_curl STATIC src/ha/curl_transport.c)
 target_compile_options(canopy_curl PRIVATE ${CANOPY_WARN})
 target_link_libraries(canopy_curl PUBLIC canopy_core PkgConfig::CURL)
@@ -61,7 +55,8 @@ add_library(canopy_host STATIC
     src/client/frame.c
     src/client/link.c
     src/client/client_config.c
-    src/client/api.c)
+    src/client/api.c
+    src/client/api_screen.c)
 target_include_directories(canopy_host PUBLIC include)
 target_include_directories(canopy_host PRIVATE src/host)
 target_compile_options(canopy_host PRIVATE ${CANOPY_WARN})
@@ -76,12 +71,22 @@ add_executable(canopy
     src/tui/tui_setup.c
     src/tui/tui_logs.c
     src/tui/tui_admin.c
-    src/gui/gui_stub.c)
-target_include_directories(canopy SYSTEM PRIVATE "${CDK_ROOT}/include")
-target_include_directories(canopy PRIVATE src/tui)
+    src/gui/gui.c
+    src/gui/gui_kit.c
+    src/gui/gui_nav.c
+    src/gui/gui_setup.c
+    src/gui/gui_logs.c
+    src/gui/gui_admin.c)
+target_include_directories(canopy PRIVATE src/tui src/gui)
+if(CDK_FOUND)
+    target_include_directories(canopy SYSTEM PRIVATE ${CDK_INCLUDE_DIRS})
+    target_link_libraries(canopy PRIVATE ${CDK_LIBRARIES})
+else()
+    target_include_directories(canopy SYSTEM PRIVATE "${CDK_ROOT}/include")
+    target_link_libraries(canopy PRIVATE "${CDK_ROOT}/libcdk.a")
+endif()
 target_compile_options(canopy PRIVATE ${CANOPY_WARN})
-target_link_libraries(canopy PRIVATE canopy_host
-    "${CDK_ROOT}/libcdk.a" ncurses tinfo)
+target_link_libraries(canopy PRIVATE canopy_host PkgConfig::GTK4 ncurses tinfo)
 
 add_executable(canopy-logd src/logd/logd_main.c)
 target_compile_options(canopy-logd PRIVATE ${CANOPY_WARN})
@@ -121,9 +126,6 @@ foreach(src ${TEST_SRC})
     target_link_libraries(${name} PRIVATE canopy_fakes)
     if(src MATCHES "/store/")
         target_link_libraries(${name} PRIVATE canopy_store)
-    endif()
-    if(src MATCHES "/ui/")
-        target_link_libraries(${name} PRIVATE canopy_ui)
     endif()
     if(name MATCHES "curl")
         target_link_libraries(${name} PRIVATE canopy_curl)

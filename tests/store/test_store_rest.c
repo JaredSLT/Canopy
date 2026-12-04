@@ -159,10 +159,10 @@ int main(void)
     EXPECT_NEAR(dry, 22.0, 1e-9);
 
     EXPECT_EQ(store.alert_insert(store.ctx, 7, 99, "sensor.temp out of band", &id), CANOPY_OK);
-    EXPECT_EQ(store.alert_open(store.ctx, alerts, 4, &count), CANOPY_OK);
+    EXPECT_EQ(store.alert_open(store.ctx, 0, alerts, 4, &count, NULL), CANOPY_OK);
     EXPECT_EQ(count, 1);
     EXPECT_EQ(store.alert_ack(store.ctx, id), CANOPY_OK);
-    EXPECT_EQ(store.alert_open(store.ctx, alerts, 4, &count), CANOPY_OK);
+    EXPECT_EQ(store.alert_open(store.ctx, 0, alerts, 4, &count, NULL), CANOPY_OK);
     EXPECT_EQ(count, 0);
 
     memset(&entity, 0, sizeof entity);

@@ -249,10 +249,14 @@ int tui_mix(tui_app *app)
         for (j = 0; j < count && p < 16; j++) {
             char date[16];
             canopy_api_format_date(past[j].unix_time, date, (int)sizeof date);
-            snprintf(past_lines[p], sizeof past_lines[p], "%s  %.2f gal%s", date, past[j].gallons,
-                     past[j].has_cost ? "" : "");
-            if (past[j].has_cost && past[j].cost >= 0) {
-                snprintf(past_lines[p], sizeof past_lines[p], "%s  %.2f gal  $%.2f", date, past[j].gallons, past[j].cost);
+            {
+                double shown = app->api->unit_metric ? canopy_gal_to_l(past[j].gallons) : past[j].gallons;
+                const char *word = canopy_volume_word(app->api->unit_metric);
+                if (past[j].has_cost && past[j].cost >= 0) {
+                    snprintf(past_lines[p], sizeof past_lines[p], "%s  %.2f %s  $%.2f", date, shown, word, past[j].cost);
+                } else {
+                    snprintf(past_lines[p], sizeof past_lines[p], "%s  %.2f %s", date, shown, word);
+                }
             }
             past_items[p] = past_lines[p];
             p++;
@@ -490,9 +494,72 @@ int tui_harvest(tui_app *app)
     }
 }
 
+static int scout_target(tui_app *app, int64_t *plant_id, int *zone_only)
+{
+    canopy_batch batches[32];
+    canopy_plant plants[64];
+    int64_t ids[64];
+    char lines[64][CANOPY_CODE];
+    const char *items[66];
+    int bcount = 0;
+    int nplants = 0;
+    int n = 0;
+    int i;
+    int choice;
+    int rc;
+    *plant_id = 0;
+    *zone_only = 1;
+    rc = tui_check(app, canopy_api_batches(app->api, app->zone_id, batches, 32, &bcount));
+    if (rc == TUI_PICK_LOCK) {
+        return TUI_LOCK;
+    }
+    if (rc != 0) {
+        return TUI_BACK;
+    }
+    items[n++] = "Zone only";
+    for (i = 0; i < bcount && nplants < 64; i++) {
+        int pcount = 0;
+        int j;
+        if (canopy_api_plants(app->api, batches[i].id, "", plants, 64, &pcount) != CANOPY_OK) {
+            if (app->lock_pending || canopy_message_needs_login(app->api->message)) {
+                app->lock_pending = 1;
+                return TUI_LOCK;
+            }
+            continue;
+        }
+        for (j = 0; j < pcount && nplants < 64; j++) {
+            snprintf(lines[nplants], sizeof lines[nplants], "%s", plants[j].code);
+            ids[nplants] = plants[j].id;
+            items[n] = lines[nplants];
+            n++;
+            nplants++;
+        }
+    }
+    items[n++] = "Back";
+    choice = tui_pick(app, "Scout this zone or one plant.", items, n);
+    if (choice == TUI_PICK_LOCK) {
+        return TUI_LOCK;
+    }
+    if (choice < 0 || choice >= n - 1) {
+        return TUI_BACK;
+    }
+    if (choice == 0) {
+        return 0;
+    }
+    *zone_only = 0;
+    *plant_id = ids[choice - 1];
+    return 0;
+}
+
 int tui_scout(tui_app *app)
 {
+    int64_t plant_id = 0;
+    int zone_only = 1;
     int rc = tui_select_zone(app);
+    if (rc != 0) {
+        return rc;
+    }
+    rc = scout_target(app, &plant_id, &zone_only);
     if (rc != 0) {
         return rc;
     }
@@ -504,7 +571,7 @@ int tui_scout(tui_app *app)
         int n = 0;
         int i;
         int choice;
-        rc = tui_check(app, canopy_api_scouts(app->api, app->zone_id, 0, rows, 32, &count));
+        rc = tui_check(app, canopy_api_scouts(app->api, app->zone_id, plant_id, zone_only, rows, 32, &count));
         if (rc == TUI_PICK_LOCK) {
             return TUI_LOCK;
         }
@@ -557,7 +624,7 @@ int tui_scout(tui_app *app)
             if (rc != 0) {
                 continue;
             }
-            rc = tui_check(app, canopy_api_scout_save(app->api, app->zone_id, 0, label, (int)severity, action));
+            rc = tui_check(app, canopy_api_scout_save(app->api, app->zone_id, plant_id, label, (int)severity, action));
             if (rc == TUI_PICK_LOCK) {
                 return TUI_LOCK;
             }

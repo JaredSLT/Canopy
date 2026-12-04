@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int fit_copy(char *dst, size_t cap, const char *src)
+int fake_fit_copy(char *dst, size_t cap, const char *src)
 {
     size_t n;
     if (src == NULL) {
@@ -29,7 +29,7 @@ static int copy_out(char *dst, int cap, const char *src)
     return CANOPY_OK;
 }
 
-static int64_t take_id(fake_store *s)
+int64_t fake_take_id(fake_store *s)
 {
     return s->next_id++;
 }
@@ -125,14 +125,6 @@ static int cmp_task(const void *a, const void *b)
     return c != 0 ? c : cmp_i64(ta->id, tb->id);
 }
 
-static int cmp_alert(const void *a, const void *b)
-{
-    const canopy_alert *aa = a;
-    const canopy_alert *ab = b;
-    int c = cmp_i64(aa->unix_ms, ab->unix_ms);
-    return c != 0 ? c : cmp_i64(aa->id, ab->id);
-}
-
 void fake_store_init(fake_store *s)
 {
     if (s == NULL) {
@@ -187,7 +179,7 @@ static int fake_operator_insert(void *ctx, const canopy_operator *in, int64_t *i
     if (s->operator_n >= FAKE_STORE_CAP) {
         return CANOPY_ERR_RANGE;
     }
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->operators[s->operator_n++] = row;
     *id = row.id;
     return CANOPY_OK;
@@ -219,7 +211,7 @@ static int fake_room_insert(void *ctx, const char *name, double cubic_feet, int 
         return CANOPY_ERR_ARG;
     }
     memset(&row, 0, sizeof row);
-    status = fit_copy(row.name, sizeof row.name, name);
+    status = fake_fit_copy(row.name, sizeof row.name, name);
     if (status != CANOPY_OK) {
         return status;
     }
@@ -235,7 +227,7 @@ static int fake_room_insert(void *ctx, const char *name, double cubic_feet, int 
     if (s->room_n >= FAKE_STORE_CAP) {
         return CANOPY_ERR_RANGE;
     }
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->rooms[s->room_n++] = row;
     *id = row.id;
     return CANOPY_OK;
@@ -309,7 +301,7 @@ static int fake_zone_insert(void *ctx, int64_t room_id, const char *name, double
     }
     memset(&row, 0, sizeof row);
     row.room_id = room_id;
-    status = fit_copy(row.name, sizeof row.name, name);
+    status = fake_fit_copy(row.name, sizeof row.name, name);
     if (status != CANOPY_OK) {
         return status;
     }
@@ -329,7 +321,7 @@ static int fake_zone_insert(void *ctx, int64_t room_id, const char *name, double
     if (s->zone_n >= FAKE_STORE_CAP) {
         return CANOPY_ERR_RANGE;
     }
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->zones[s->zone_n++] = row;
     *id = row.id;
     return CANOPY_OK;
@@ -402,7 +394,7 @@ static int fake_batch_insert(void *ctx, const canopy_batch *in, int64_t *id)
     row = *in;
     row.name[sizeof(row.name) - 1] = '\0';
     norm_batch(&row);
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->batches[s->batch_n++] = row;
     *id = row.id;
     return CANOPY_OK;
@@ -484,7 +476,7 @@ static int fake_plant_insert(void *ctx, const canopy_plant *in, int64_t *id)
     if (s->plant_n >= FAKE_STORE_CAP) {
         return CANOPY_ERR_RANGE;
     }
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->plants[s->plant_n++] = row;
     *id = row.id;
     return CANOPY_OK;
@@ -602,7 +594,7 @@ static int fake_mix_insert(void *ctx, const canopy_mix_record *in, int64_t *id)
     row.override_reason[sizeof(row.override_reason) - 1] = '\0';
     row.lines_text[sizeof(row.lines_text) - 1] = '\0';
     norm_mix(&row);
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->mixes[s->mix_n++] = row;
     *id = row.id;
     return CANOPY_OK;
@@ -620,7 +612,7 @@ static int fake_irrigation_insert(void *ctx, const canopy_irrigation *in, int64_
     }
     row = *in;
     norm_irrigation(&row);
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->irrigations[s->irrigation_n++] = row;
     *id = row.id;
     return CANOPY_OK;
@@ -677,7 +669,7 @@ static int fake_sample_insert(void *ctx, const canopy_sample *in, int64_t *id)
     row = *in;
     row.state_text[sizeof(row.state_text) - 1] = '\0';
     norm_sample(&row);
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->samples[s->sample_n++] = row;
     if (in->entity_row != 0) {
         if (slot < 0) {
@@ -743,7 +735,7 @@ static int fake_task_insert(void *ctx, const canopy_task *in, int64_t *id)
     row = *in;
     row.title[sizeof(row.title) - 1] = '\0';
     row.done = row.done ? 1 : 0;
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->tasks[s->task_n++] = row;
     *id = row.id;
     return CANOPY_OK;
@@ -808,7 +800,7 @@ static int fake_scout_insert(void *ctx, const canopy_scout *in, int64_t *id)
     row = *in;
     row.label[sizeof(row.label) - 1] = '\0';
     row.action[sizeof(row.action) - 1] = '\0';
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->scouts[s->scout_n++] = row;
     *id = row.id;
     return CANOPY_OK;
@@ -826,7 +818,7 @@ static int fake_harvest_insert(void *ctx, const canopy_harvest *in, int64_t *id)
     }
     row = *in;
     norm_harvest(&row);
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->harvests[s->harvest_n++] = row;
     *id = row.id;
     return CANOPY_OK;
@@ -852,77 +844,6 @@ static int fake_harvest_dry_total(void *ctx, int64_t batch_id, double *grams, in
     return CANOPY_OK;
 }
 
-static int fake_alert_insert(void *ctx, int64_t entity_row, int64_t unix_ms, const char *message, int64_t *id)
-{
-    fake_store *s = ctx;
-    canopy_alert row;
-    int status;
-    if (s == NULL || message == NULL || id == NULL) {
-        return CANOPY_ERR_ARG;
-    }
-    if (s->alert_n >= FAKE_STORE_CAP) {
-        return CANOPY_ERR_RANGE;
-    }
-    memset(&row, 0, sizeof row);
-    row.entity_row = entity_row;
-    row.unix_ms = unix_ms;
-    status = fit_copy(row.message, sizeof row.message, message);
-    if (status != CANOPY_OK) {
-        return status;
-    }
-    row.acked = 0;
-    row.id = take_id(s);
-    s->alerts[s->alert_n++] = row;
-    *id = row.id;
-    return CANOPY_OK;
-}
-
-static int fake_alert_open(void *ctx, canopy_alert *out, int cap, int *count)
-{
-    fake_store *s = ctx;
-    canopy_alert tmp[FAKE_STORE_CAP];
-    int i;
-    int n = 0;
-    if (count == NULL) {
-        return CANOPY_ERR_ARG;
-    }
-    *count = 0;
-    if (s == NULL || cap < 0 || (cap > 0 && out == NULL)) {
-        return CANOPY_ERR_ARG;
-    }
-    for (i = 0; i < s->alert_n; i++) {
-        if (s->alerts[i].acked) {
-            continue;
-        }
-        tmp[n++] = s->alerts[i];
-    }
-    qsort(tmp, (size_t)n, sizeof tmp[0], cmp_alert);
-    if (n > cap) {
-        n = cap;
-    }
-    for (i = 0; i < n; i++) {
-        out[i] = tmp[i];
-    }
-    *count = n;
-    return CANOPY_OK;
-}
-
-static int fake_alert_ack(void *ctx, int64_t id)
-{
-    fake_store *s = ctx;
-    int i;
-    if (s == NULL) {
-        return CANOPY_ERR_ARG;
-    }
-    for (i = 0; i < s->alert_n; i++) {
-        if (s->alerts[i].id == id) {
-            s->alerts[i].acked = 1;
-            return CANOPY_OK;
-        }
-    }
-    return CANOPY_ERR_NOT_FOUND;
-}
-
 static int fake_entity_upsert(void *ctx, const canopy_entity *in, int64_t *id)
 {
     fake_store *s = ctx;
@@ -945,7 +866,7 @@ static int fake_entity_upsert(void *ctx, const canopy_entity *in, int64_t *id)
     if (s->entity_n >= FAKE_STORE_CAP) {
         return CANOPY_ERR_RANGE;
     }
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->entities[s->entity_n++] = row;
     *id = row.id;
     return CANOPY_OK;
@@ -1012,7 +933,7 @@ static int fake_package_upsert(void *ctx, const canopy_package *in, int64_t *id)
     if (s->package_n >= FAKE_STORE_CAP) {
         return CANOPY_ERR_RANGE;
     }
-    row.id = take_id(s);
+    row.id = fake_take_id(s);
     s->packages[s->package_n++] = row;
     *id = row.id;
     return CANOPY_OK;
@@ -1075,11 +996,11 @@ static int fake_setting_set(void *ctx, const char *key, const char *value)
         return CANOPY_ERR_ARG;
     }
     memset(&row, 0, sizeof row);
-    status = fit_copy(row.key, sizeof row.key, key);
+    status = fake_fit_copy(row.key, sizeof row.key, key);
     if (status != CANOPY_OK) {
         return status;
     }
-    status = fit_copy(row.value, sizeof row.value, value);
+    status = fake_fit_copy(row.value, sizeof row.value, value);
     if (status != CANOPY_OK) {
         return status;
     }
@@ -1112,19 +1033,19 @@ static int fake_command_log_insert(void *ctx, int64_t operator_id, int64_t unix_
     row.operator_id = operator_id;
     row.unix_time = unix_time;
     row.http_status = http_status;
-    status = fit_copy(row.entity_id, sizeof row.entity_id, entity_id);
+    status = fake_fit_copy(row.entity_id, sizeof row.entity_id, entity_id);
     if (status != CANOPY_OK) {
         return status;
     }
-    status = fit_copy(row.domain, sizeof row.domain, domain);
+    status = fake_fit_copy(row.domain, sizeof row.domain, domain);
     if (status != CANOPY_OK) {
         return status;
     }
-    status = fit_copy(row.service, sizeof row.service, service);
+    status = fake_fit_copy(row.service, sizeof row.service, service);
     if (status != CANOPY_OK) {
         return status;
     }
-    status = fit_copy(row.body, sizeof row.body, body);
+    status = fake_fit_copy(row.body, sizeof row.body, body);
     if (status != CANOPY_OK) {
         return status;
     }

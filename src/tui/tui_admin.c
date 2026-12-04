@@ -65,15 +65,35 @@ int tui_shelf(tui_app *app)
                 tui_notice(app, "A bottle needs a size in millilitres.");
                 continue;
             }
-            rc = tui_ask_number(app, "Price. Leave blank if you do not want it in the cost.", "Price: ", &price, 1, "");
-            if (rc == TUI_PICK_LOCK) {
-                return TUI_LOCK;
+            {
+                double remaining = size;
+                char preset[32];
+                int p;
+                for (p = 0; p < count; p++) {
+                    if (strcmp(rows[p].product_key, name) == 0) {
+                        remaining = rows[p].remaining_ml;
+                        break;
+                    }
+                }
+                snprintf(preset, sizeof preset, "%.6g", remaining);
+                rc = tui_ask_number(app, "Remaining millilitres.", "Remaining ml: ", &remaining, 0, preset);
+                if (rc == TUI_PICK_LOCK) {
+                    return TUI_LOCK;
+                }
+                if (rc != 0) {
+                    continue;
+                }
+                rc = tui_ask_number(app, "Price. Leave blank if you do not want it in the cost.", "Price: ", &price, 1,
+                                    "");
+                if (rc == TUI_PICK_LOCK) {
+                    return TUI_LOCK;
+                }
+                if (rc < 0) {
+                    continue;
+                }
+                has_price = rc == 0;
+                rc = tui_check(app, canopy_api_package_save(app->api, name, size, remaining, has_price, price));
             }
-            if (rc < 0) {
-                continue;
-            }
-            has_price = rc == 0;
-            rc = tui_check(app, canopy_api_package_save(app->api, name, size, has_price, price));
             if (rc == TUI_PICK_LOCK) {
                 return TUI_LOCK;
             }
@@ -278,7 +298,8 @@ static int send_command(tui_app *app, const canopy_entity *entity)
     canopy_service_choice choices[4];
     const char *labels[4];
     char value[32];
-    char text[512];
+    char state[256];
+    char text[1024];
     int n;
     int i;
     int picked;
@@ -338,11 +359,17 @@ static int send_command(tui_app *app, const canopy_entity *entity)
         }
         snprintf(value, sizeof value, "%.6g", number);
     }
-    snprintf(text, sizeof text,
-             "Operator: %s\nEntity: %s\nMapped as: %s\nPayload: %s.%s %s\n"
-             "Current state is read on the host. Unavailable or unknown devices are refused.",
-             app->api->name, entity->entity_id, canopy_sensor_name(entity->role), choices[picked].domain,
-             choices[picked].service, value);
+    rc = canopy_api_entity_state(app->api, entity->id, state, (int)sizeof state);
+    if (rc != CANOPY_OK) {
+        if (tui_check(app, rc) == TUI_PICK_LOCK) {
+            canopy_api_disarm(app->api);
+            return TUI_LOCK;
+        }
+        snprintf(state, sizeof state, "no reading");
+    }
+    snprintf(text, sizeof text, "Operator: %s\nEntity: %s\nState: %s\nMapped as: %s\nPayload: %s.%s %s", app->api->name,
+             entity->entity_id, state, canopy_sensor_name(entity->role), choices[picked].domain, choices[picked].service,
+             value);
     yes = tui_confirm(app, text);
     if (yes == TUI_PICK_LOCK) {
         canopy_api_disarm(app->api);
@@ -357,6 +384,81 @@ static int send_command(tui_app *app, const canopy_entity *entity)
     }
     canopy_api_disarm(app->api);
     return app->lock_pending ? TUI_LOCK : TUI_BACK;
+}
+
+static int map_pick_room(tui_app *app, int64_t *room_id)
+{
+    canopy_room rooms[64];
+    char lines[64][CANOPY_NAME];
+    const char *items[64];
+    int count = 0;
+    int i;
+    int choice;
+    int rc;
+    if (app->room_id > 0) {
+        *room_id = app->room_id;
+        return 0;
+    }
+    rc = tui_check(app, canopy_api_rooms(app->api, rooms, 64, &count));
+    if (rc == TUI_PICK_LOCK) {
+        return TUI_LOCK;
+    }
+    if (rc != 0) {
+        return TUI_BACK;
+    }
+    if (count <= 0) {
+        if (tui_notice(app, "Add a room before mapping a device.") == TUI_PICK_LOCK) {
+            return TUI_LOCK;
+        }
+        return TUI_BACK;
+    }
+    for (i = 0; i < count; i++) {
+        snprintf(lines[i], sizeof lines[i], "%s", rooms[i].name);
+        items[i] = lines[i];
+    }
+    choice = tui_pick(app, "Which room is this device in?", items, count);
+    if (choice == TUI_PICK_LOCK) {
+        return TUI_LOCK;
+    }
+    if (choice < 0) {
+        return TUI_BACK;
+    }
+    *room_id = rooms[choice].id;
+    return 0;
+}
+
+static int map_pick_zone(tui_app *app, int64_t room_id, int64_t *zone_id)
+{
+    canopy_zone zones[64];
+    char lines[64][CANOPY_NAME];
+    const char *items[64];
+    int count = 0;
+    int i;
+    int choice;
+    int rc = tui_check(app, canopy_api_zones(app->api, room_id, zones, 64, &count));
+    if (rc == TUI_PICK_LOCK) {
+        return TUI_LOCK;
+    }
+    if (rc != 0) {
+        return TUI_BACK;
+    }
+    if (count <= 0) {
+        *zone_id = 0;
+        return 0;
+    }
+    for (i = 0; i < count; i++) {
+        snprintf(lines[i], sizeof lines[i], "%s", zones[i].name);
+        items[i] = lines[i];
+    }
+    choice = tui_pick(app, "Which zone is this device in?", items, count);
+    if (choice == TUI_PICK_LOCK) {
+        return TUI_LOCK;
+    }
+    if (choice < 0) {
+        return TUI_BACK;
+    }
+    *zone_id = zones[choice].id;
+    return 0;
 }
 
 static int map_device(tui_app *app)
@@ -404,8 +506,14 @@ static int map_device(tui_app *app)
         return TUI_BACK;
     }
     entity.writable = writable;
-    entity.room_id = app->room_id;
-    entity.zone_id = 0;
+    rc = map_pick_room(app, &entity.room_id);
+    if (rc != 0) {
+        return rc;
+    }
+    rc = map_pick_zone(app, entity.room_id, &entity.zone_id);
+    if (rc != 0) {
+        return rc;
+    }
     if (entity.role == CANOPY_SENSOR_EC) {
         ecs[0] = "None";
         ecs[1] = "Bulk";
@@ -449,7 +557,7 @@ int tui_devices(tui_app *app)
             return TUI_BACK;
         }
         for (i = 0; i < count && n < 64; i++) {
-            if (app->room_id > 0 && rows[i].room_id != 0 && rows[i].room_id != app->room_id) {
+            if (app->room_id > 0 && rows[i].room_id != app->room_id) {
                 continue;
             }
             snprintf(lines[n], sizeof lines[n], "%s  %s%s", rows[i].entity_id, canopy_sensor_name(rows[i].role),
