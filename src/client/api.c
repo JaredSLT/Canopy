@@ -7,6 +7,7 @@
 #include "canopy/protocol.h"
 #include "canopy/units.h"
 #include "cJSON.h"
+#include "api_priv.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,18 +32,18 @@ void canopy_api_close(canopy_api *api)
     api->armed = 0;
 }
 
-static void say(canopy_api *api, const char *text)
+void canopy_api_say(canopy_api *api, const char *text)
 {
     snprintf(api->message, sizeof api->message, "%s", text == NULL ? "" : text);
 }
 
-static const char *j_str(cJSON *obj, const char *key)
+const char *canopy_api_jstr(cJSON *obj, const char *key)
 {
     const char *text = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(obj, key));
     return text == NULL ? "" : text;
 }
 
-static int j_has(cJSON *obj, const char *key, double *out)
+int canopy_api_jhas(cJSON *obj, const char *key, double *out)
 {
     cJSON *item = cJSON_GetObjectItemCaseSensitive(obj, key);
     if (item == NULL || !cJSON_IsNumber(item)) {
@@ -52,19 +53,19 @@ static int j_has(cJSON *obj, const char *key, double *out)
     return 1;
 }
 
-static int64_t j_i64(cJSON *obj, const char *key)
+int64_t canopy_api_ji64(cJSON *obj, const char *key)
 {
     double value = 0;
-    j_has(obj, key, &value);
+    canopy_api_jhas(obj, key, &value);
     return (int64_t)value;
 }
 
-static int j_int(cJSON *obj, const char *key)
+int canopy_api_jint(cJSON *obj, const char *key)
 {
-    return (int)j_i64(obj, key);
+    return (int)canopy_api_ji64(obj, key);
 }
 
-static int api_round(canopy_api *api, cJSON *req, cJSON **out)
+int canopy_api_round(canopy_api *api, cJSON *req, cJSON **out)
 {
     char *text;
     char *response;
@@ -77,7 +78,7 @@ static int api_round(canopy_api *api, cJSON *req, cJSON **out)
     if (api == NULL || api->link == NULL || req == NULL) {
         cJSON_Delete(req);
         if (api != NULL) {
-            say(api, "Cannot reach the farm host.");
+            canopy_api_say(api, "Cannot reach the farm host.");
         }
         return CANOPY_ERR_IO;
     }
@@ -90,24 +91,24 @@ static int api_round(canopy_api *api, cJSON *req, cJSON **out)
     if (text == NULL || response == NULL) {
         cJSON_free(text);
         free(response);
-        say(api, "Could not write the request.");
+        canopy_api_say(api, "Could not write the request.");
         return CANOPY_ERR_IO;
     }
     transport = canopy_link_request(api->link, text, response, CANOPY_FRAME_MAX);
     cJSON_free(text);
     if (transport != CANOPY_OK) {
         free(response);
-        say(api, "Cannot reach the farm host.");
+        canopy_api_say(api, "Cannot reach the farm host.");
         return CANOPY_ERR_IO;
     }
     root = cJSON_Parse(response);
     free(response);
     if (root == NULL) {
-        say(api, "The host reply was not valid.");
+        canopy_api_say(api, "The host reply was not valid.");
         return CANOPY_ERR_IO;
     }
-    say(api, j_str(root, "message"));
-    j_has(root, "status", &status_num);
+    canopy_api_say(api, canopy_api_jstr(root, "message"));
+    canopy_api_jhas(root, "status", &status_num);
     if (out != NULL) {
         *out = root;
     } else {
@@ -171,7 +172,7 @@ int canopy_api_connect(canopy_api *api, const canopy_connect *opts, int *needs_a
     host = opts->host != NULL && opts->host[0] != '\0' ? opts->host : (have_file ? file_host : "127.0.0.1");
     port = opts->port >= 0 ? opts->port : (have_file ? file_port : CANOPY_PORT);
     if (port < 1 || port > 65535) {
-        say(api, "The port is not valid.");
+        canopy_api_say(api, "The port is not valid.");
         return CANOPY_ERR_ARG;
     }
     snprintf(api->host, sizeof api->host, "%s", host);
@@ -186,24 +187,24 @@ int canopy_api_connect(canopy_api *api, const canopy_connect *opts, int *needs_a
     if (canopy_host_is_loopback(host)) {
         status = canopy_host_ensure(opts->argv0, host, port, db_path, opts->host_config);
         if (status != CANOPY_OK) {
-            say(api, "Cannot reach the farm host.");
+            canopy_api_say(api, "Cannot reach the farm host.");
             return CANOPY_ERR_IO;
         }
     }
     status = canopy_link_open(&api->link, host, port, pin);
     if (status == CANOPY_ERR_DENIED) {
-        say(api, "This host presented a different certificate. Refusing the connection.");
+        canopy_api_say(api, "This host presented a different certificate. Refusing the connection.");
         return status;
     }
     if (status != CANOPY_OK) {
-        say(api, "Cannot reach the farm host.");
+        canopy_api_say(api, "Cannot reach the farm host.");
         return CANOPY_ERR_IO;
     }
     snprintf(api->fingerprint, sizeof api->fingerprint, "%s", canopy_link_fingerprint(api->link));
     if (pin == NULL && needs_accept != NULL) {
         *needs_accept = 1;
     }
-    say(api, pin == NULL ? "Confirm this host certificate." : "Connected.");
+    canopy_api_say(api, pin == NULL ? "Confirm this host certificate." : "Connected.");
     return CANOPY_OK;
 }
 
@@ -264,29 +265,29 @@ void canopy_api_format_date(int64_t unix_time, char *buf, int cap)
 static void take_self(canopy_api *api, cJSON *root)
 {
     double value = 0;
-    const char *name = j_str(root, "name");
+    const char *name = canopy_api_jstr(root, "name");
     if (name[0] != '\0') {
         snprintf(api->name, sizeof api->name, "%s", name);
     }
-    if (j_has(root, "id", &value)) {
+    if (canopy_api_jhas(root, "id", &value)) {
         api->operator_id = (int64_t)value;
     }
-    if (j_has(root, "role", &value)) {
+    if (canopy_api_jhas(root, "role", &value)) {
         api->role = (int)value;
     }
-    if (j_has(root, "unit_metric", &value)) {
+    if (canopy_api_jhas(root, "unit_metric", &value)) {
         api->unit_metric = (int)value;
     }
-    if (j_has(root, "has_hourly", &value)) {
+    if (canopy_api_jhas(root, "has_hourly", &value)) {
         api->has_hourly = (int)value;
     }
-    if (j_has(root, "hourly_rate", &value)) {
+    if (canopy_api_jhas(root, "hourly_rate", &value)) {
         api->hourly_rate = value;
     }
-    if (j_has(root, "has_kwh", &value)) {
+    if (canopy_api_jhas(root, "has_kwh", &value)) {
         api->has_kwh = (int)value;
     }
-    if (j_has(root, "kwh_rate", &value)) {
+    if (canopy_api_jhas(root, "kwh_rate", &value)) {
         api->kwh_rate = value;
     }
 }
@@ -303,9 +304,9 @@ int canopy_api_login(canopy_api *api, const char *name, const char *pin, const c
         cJSON_AddStringToObject(req, "pin_again", pin_again);
     }
     api->token[0] = '\0';
-    status = api_round(api, req, &root);
+    status = canopy_api_round(api, req, &root);
     if (status == CANOPY_OK && root != NULL) {
-        snprintf(api->token, sizeof api->token, "%s", j_str(root, "token"));
+        snprintf(api->token, sizeof api->token, "%s", canopy_api_jstr(root, "token"));
         take_self(api, root);
         api->armed = 0;
         api->touch_ms = 0;
@@ -319,7 +320,7 @@ int canopy_api_logout(canopy_api *api)
     cJSON *req = cJSON_CreateObject();
     int status;
     cJSON_AddStringToObject(req, "op", "logout");
-    status = api_round(api, req, NULL);
+    status = canopy_api_round(api, req, NULL);
     api->token[0] = '\0';
     api->armed = 0;
     return status;
@@ -337,7 +338,7 @@ int canopy_api_touch(canopy_api *api, int64_t now_ms)
     }
     req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "session.touch");
-    status = api_round(api, req, NULL);
+    status = canopy_api_round(api, req, NULL);
     if (status == CANOPY_OK) {
         api->touch_ms = now_ms;
     }
@@ -349,7 +350,7 @@ int canopy_api_disarm(canopy_api *api)
     cJSON *req = cJSON_CreateObject();
     int status;
     cJSON_AddStringToObject(req, "op", "command.disarm");
-    status = api_round(api, req, NULL);
+    status = canopy_api_round(api, req, NULL);
     api->armed = 0;
     return status;
 }
@@ -358,183 +359,183 @@ static void parse_room(cJSON *item, void *slot)
 {
     canopy_room *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    snprintf(row->name, sizeof row->name, "%s", j_str(item, "name"));
-    row->has_volume = j_int(item, "has_volume");
-    j_has(item, "cubic_feet", &row->cubic_feet);
-    row->has_active_batch = j_int(item, "has_active_batch");
-    row->active_batch_id = j_i64(item, "active_batch_id");
+    row->id = canopy_api_ji64(item, "id");
+    snprintf(row->name, sizeof row->name, "%s", canopy_api_jstr(item, "name"));
+    row->has_volume = canopy_api_jint(item, "has_volume");
+    canopy_api_jhas(item, "cubic_feet", &row->cubic_feet);
+    row->has_active_batch = canopy_api_jint(item, "has_active_batch");
+    row->active_batch_id = canopy_api_ji64(item, "active_batch_id");
 }
 
 static void parse_zone(cJSON *item, void *slot)
 {
     canopy_zone *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    row->room_id = j_i64(item, "room_id");
-    snprintf(row->name, sizeof row->name, "%s", j_str(item, "name"));
-    row->has_area = j_int(item, "has_area");
-    j_has(item, "area_ft2", &row->area_ft2);
-    row->has_watts = j_int(item, "has_watts");
-    j_has(item, "watts", &row->watts);
+    row->id = canopy_api_ji64(item, "id");
+    row->room_id = canopy_api_ji64(item, "room_id");
+    snprintf(row->name, sizeof row->name, "%s", canopy_api_jstr(item, "name"));
+    row->has_area = canopy_api_jint(item, "has_area");
+    canopy_api_jhas(item, "area_ft2", &row->area_ft2);
+    row->has_watts = canopy_api_jint(item, "has_watts");
+    canopy_api_jhas(item, "watts", &row->watts);
 }
 
 static void parse_batch(cJSON *item, void *slot)
 {
     canopy_batch *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    row->zone_id = j_i64(item, "zone_id");
-    snprintf(row->name, sizeof row->name, "%s", j_str(item, "name"));
-    row->calendar_kind = j_int(item, "calendar_kind");
-    row->week_count = j_int(item, "week_count");
-    row->days_per_week = j_int(item, "days_per_week");
-    row->start_unix = j_i64(item, "start_unix");
-    row->has_week_override = j_int(item, "has_week_override");
-    row->week_override = j_int(item, "week_override");
-    row->recipe_source = j_int(item, "recipe_source");
-    row->strength = j_int(item, "strength");
-    j_has(item, "reservoir_gal", &row->reservoir_gal);
-    row->extras_mask = j_int(item, "extras_mask");
-    row->media = j_int(item, "media");
+    row->id = canopy_api_ji64(item, "id");
+    row->zone_id = canopy_api_ji64(item, "zone_id");
+    snprintf(row->name, sizeof row->name, "%s", canopy_api_jstr(item, "name"));
+    row->calendar_kind = canopy_api_jint(item, "calendar_kind");
+    row->week_count = canopy_api_jint(item, "week_count");
+    row->days_per_week = canopy_api_jint(item, "days_per_week");
+    row->start_unix = canopy_api_ji64(item, "start_unix");
+    row->has_week_override = canopy_api_jint(item, "has_week_override");
+    row->week_override = canopy_api_jint(item, "week_override");
+    row->recipe_source = canopy_api_jint(item, "recipe_source");
+    row->strength = canopy_api_jint(item, "strength");
+    canopy_api_jhas(item, "reservoir_gal", &row->reservoir_gal);
+    row->extras_mask = canopy_api_jint(item, "extras_mask");
+    row->media = canopy_api_jint(item, "media");
 }
 
 static void parse_plant(cJSON *item, void *slot)
 {
     canopy_plant *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    row->batch_id = j_i64(item, "batch_id");
-    snprintf(row->code, sizeof row->code, "%s", j_str(item, "code"));
-    row->origin_unix = j_i64(item, "origin_unix");
-    snprintf(row->breeder, sizeof row->breeder, "%s", j_str(item, "breeder"));
-    snprintf(row->cultivar, sizeof row->cultivar, "%s", j_str(item, "cultivar"));
-    snprintf(row->seed_lot, sizeof row->seed_lot, "%s", j_str(item, "seed_lot"));
-    snprintf(row->mother, sizeof row->mother, "%s", j_str(item, "mother"));
-    row->clone_generation = j_int(item, "clone_generation");
-    snprintf(row->phenotype, sizeof row->phenotype, "%s", j_str(item, "phenotype"));
-    snprintf(row->disposition, sizeof row->disposition, "%s", j_str(item, "disposition"));
-    snprintf(row->notes, sizeof row->notes, "%s", j_str(item, "notes"));
+    row->id = canopy_api_ji64(item, "id");
+    row->batch_id = canopy_api_ji64(item, "batch_id");
+    snprintf(row->code, sizeof row->code, "%s", canopy_api_jstr(item, "code"));
+    row->origin_unix = canopy_api_ji64(item, "origin_unix");
+    snprintf(row->breeder, sizeof row->breeder, "%s", canopy_api_jstr(item, "breeder"));
+    snprintf(row->cultivar, sizeof row->cultivar, "%s", canopy_api_jstr(item, "cultivar"));
+    snprintf(row->seed_lot, sizeof row->seed_lot, "%s", canopy_api_jstr(item, "seed_lot"));
+    snprintf(row->mother, sizeof row->mother, "%s", canopy_api_jstr(item, "mother"));
+    row->clone_generation = canopy_api_jint(item, "clone_generation");
+    snprintf(row->phenotype, sizeof row->phenotype, "%s", canopy_api_jstr(item, "phenotype"));
+    snprintf(row->disposition, sizeof row->disposition, "%s", canopy_api_jstr(item, "disposition"));
+    snprintf(row->notes, sizeof row->notes, "%s", canopy_api_jstr(item, "notes"));
 }
 
 static void parse_task(cJSON *item, void *slot)
 {
     canopy_task *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    row->zone_id = j_i64(item, "zone_id");
-    snprintf(row->title, sizeof row->title, "%s", j_str(item, "title"));
-    row->minutes = j_int(item, "minutes");
-    row->due_unix = j_i64(item, "due_unix");
+    row->id = canopy_api_ji64(item, "id");
+    row->zone_id = canopy_api_ji64(item, "zone_id");
+    snprintf(row->title, sizeof row->title, "%s", canopy_api_jstr(item, "title"));
+    row->minutes = canopy_api_jint(item, "minutes");
+    row->due_unix = canopy_api_ji64(item, "due_unix");
 }
 
 static void parse_mix(cJSON *item, void *slot)
 {
     canopy_mix_record *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    row->unix_time = j_i64(item, "unix_time");
-    j_has(item, "gallons", &row->gallons);
-    row->has_cost = j_int(item, "has_cost");
-    j_has(item, "cost", &row->cost);
-    snprintf(row->lines_text, sizeof row->lines_text, "%s", j_str(item, "lines_text"));
+    row->id = canopy_api_ji64(item, "id");
+    row->unix_time = canopy_api_ji64(item, "unix_time");
+    canopy_api_jhas(item, "gallons", &row->gallons);
+    row->has_cost = canopy_api_jint(item, "has_cost");
+    canopy_api_jhas(item, "cost", &row->cost);
+    snprintf(row->lines_text, sizeof row->lines_text, "%s", canopy_api_jstr(item, "lines_text"));
 }
 
 static void parse_irr(cJSON *item, void *slot)
 {
     canopy_irrigation_row *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    row->unix_time = j_i64(item, "unix_time");
-    row->shots = j_int(item, "shots");
-    j_has(item, "vol_in", &row->vol_in);
-    row->has_vol_out = j_int(item, "has_vol_out");
-    j_has(item, "vol_out", &row->vol_out);
-    j_has(item, "runoff_pct", &row->runoff_pct);
-    j_has(item, "in_ec", &row->in_ec);
-    j_has(item, "in_ph", &row->in_ph);
-    j_has(item, "out_ec", &row->out_ec);
-    j_has(item, "out_ph", &row->out_ph);
+    row->id = canopy_api_ji64(item, "id");
+    row->unix_time = canopy_api_ji64(item, "unix_time");
+    row->shots = canopy_api_jint(item, "shots");
+    canopy_api_jhas(item, "vol_in", &row->vol_in);
+    row->has_vol_out = canopy_api_jint(item, "has_vol_out");
+    canopy_api_jhas(item, "vol_out", &row->vol_out);
+    canopy_api_jhas(item, "runoff_pct", &row->runoff_pct);
+    canopy_api_jhas(item, "in_ec", &row->in_ec);
+    canopy_api_jhas(item, "in_ph", &row->in_ph);
+    canopy_api_jhas(item, "out_ec", &row->out_ec);
+    canopy_api_jhas(item, "out_ph", &row->out_ph);
 }
 
 static void parse_harvest(cJSON *item, void *slot)
 {
     canopy_harvest *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    row->unix_time = j_i64(item, "unix_time");
-    row->has_wet = j_int(item, "has_wet");
-    j_has(item, "wet_g", &row->wet_g);
-    row->has_dry = j_int(item, "has_dry");
-    j_has(item, "dry_g", &row->dry_g);
-    row->has_waste = j_int(item, "has_waste");
-    j_has(item, "waste_g", &row->waste_g);
+    row->id = canopy_api_ji64(item, "id");
+    row->unix_time = canopy_api_ji64(item, "unix_time");
+    row->has_wet = canopy_api_jint(item, "has_wet");
+    canopy_api_jhas(item, "wet_g", &row->wet_g);
+    row->has_dry = canopy_api_jint(item, "has_dry");
+    canopy_api_jhas(item, "dry_g", &row->dry_g);
+    row->has_waste = canopy_api_jint(item, "has_waste");
+    canopy_api_jhas(item, "waste_g", &row->waste_g);
 }
 
-static void parse_scout(cJSON *item, void *slot)
+void canopy_api_parse_scout(cJSON *item, void *slot)
 {
     canopy_scout *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    row->unix_time = j_i64(item, "unix_time");
-    row->severity = j_int(item, "severity");
-    snprintf(row->label, sizeof row->label, "%s", j_str(item, "label"));
-    snprintf(row->action, sizeof row->action, "%s", j_str(item, "action"));
+    row->id = canopy_api_ji64(item, "id");
+    row->unix_time = canopy_api_ji64(item, "unix_time");
+    row->severity = canopy_api_jint(item, "severity");
+    snprintf(row->label, sizeof row->label, "%s", canopy_api_jstr(item, "label"));
+    snprintf(row->action, sizeof row->action, "%s", canopy_api_jstr(item, "action"));
 }
 
 static void parse_package(cJSON *item, void *slot)
 {
     canopy_package *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    snprintf(row->product_key, sizeof row->product_key, "%s", j_str(item, "name"));
-    j_has(item, "size_ml", &row->size_ml);
-    j_has(item, "remaining_ml", &row->remaining_ml);
-    row->has_price = j_int(item, "has_price");
-    j_has(item, "price", &row->price);
+    row->id = canopy_api_ji64(item, "id");
+    snprintf(row->product_key, sizeof row->product_key, "%s", canopy_api_jstr(item, "name"));
+    canopy_api_jhas(item, "size_ml", &row->size_ml);
+    canopy_api_jhas(item, "remaining_ml", &row->remaining_ml);
+    row->has_price = canopy_api_jint(item, "has_price");
+    canopy_api_jhas(item, "price", &row->price);
 }
 
-static void parse_alert(cJSON *item, void *slot)
+void canopy_api_parse_alert(cJSON *item, void *slot)
 {
     canopy_alert *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    row->unix_ms = j_i64(item, "unix_ms");
-    snprintf(row->message, sizeof row->message, "%s", j_str(item, "message"));
-    row->acked = j_int(item, "acked");
+    row->id = canopy_api_ji64(item, "id");
+    row->unix_ms = canopy_api_ji64(item, "unix_ms");
+    snprintf(row->message, sizeof row->message, "%s", canopy_api_jstr(item, "message"));
+    row->acked = canopy_api_jint(item, "acked");
 }
 
 static void parse_entity(cJSON *item, void *slot)
 {
     canopy_entity *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    snprintf(row->entity_id, sizeof row->entity_id, "%s", j_str(item, "entity_id"));
-    row->role = j_int(item, "role");
-    row->room_id = j_i64(item, "room_id");
-    row->zone_id = j_i64(item, "zone_id");
-    row->writable = j_int(item, "writable");
-    row->ec_kind = j_int(item, "ec_kind");
+    row->id = canopy_api_ji64(item, "id");
+    snprintf(row->entity_id, sizeof row->entity_id, "%s", canopy_api_jstr(item, "entity_id"));
+    row->role = canopy_api_jint(item, "role");
+    row->room_id = canopy_api_ji64(item, "room_id");
+    row->zone_id = canopy_api_ji64(item, "zone_id");
+    row->writable = canopy_api_jint(item, "writable");
+    row->ec_kind = canopy_api_jint(item, "ec_kind");
 }
 
 static void parse_operator(cJSON *item, void *slot)
 {
     canopy_operator *row = slot;
     memset(row, 0, sizeof *row);
-    row->id = j_i64(item, "id");
-    snprintf(row->name, sizeof row->name, "%s", j_str(item, "name"));
-    row->role = j_int(item, "role");
-    row->unit_metric = j_int(item, "unit_metric");
-    row->has_hourly = j_int(item, "has_hourly");
-    j_has(item, "hourly_rate", &row->hourly_rate);
-    row->has_kwh = j_int(item, "has_kwh");
-    j_has(item, "kwh_rate", &row->kwh_rate);
+    row->id = canopy_api_ji64(item, "id");
+    snprintf(row->name, sizeof row->name, "%s", canopy_api_jstr(item, "name"));
+    row->role = canopy_api_jint(item, "role");
+    row->unit_metric = canopy_api_jint(item, "unit_metric");
+    row->has_hourly = canopy_api_jint(item, "has_hourly");
+    canopy_api_jhas(item, "hourly_rate", &row->hourly_rate);
+    row->has_kwh = canopy_api_jint(item, "has_kwh");
+    canopy_api_jhas(item, "kwh_rate", &row->kwh_rate);
 }
 
-static int list_op(canopy_api *api, cJSON *req, void *base, int stride, int cap, int *count, void (*parse)(cJSON *, void *))
+int canopy_api_list(canopy_api *api, cJSON *req, void *base, int stride, int cap, int *count, void (*parse)(cJSON *, void *))
 {
     cJSON *root = NULL;
-    int status = api_round(api, req, &root);
+    int status = canopy_api_round(api, req, &root);
     if (status == CANOPY_OK && root != NULL) {
         fill_rows(root, base, stride, cap, count, parse);
     } else if (count != NULL) {
@@ -548,7 +549,7 @@ int canopy_api_rooms(canopy_api *api, canopy_room *out, int cap, int *count)
 {
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "rooms.list");
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_room);
+    return canopy_api_list(api, req, out, (int)sizeof *out, cap, count, parse_room);
 }
 
 int canopy_api_room_create(canopy_api *api, const char *name, double cubic_feet, int has_volume, int64_t *id)
@@ -561,9 +562,9 @@ int canopy_api_room_create(canopy_api *api, const char *name, double cubic_feet,
     if (has_volume) {
         cJSON_AddNumberToObject(req, "cubic_feet", cubic_feet);
     }
-    status = api_round(api, req, &root);
+    status = canopy_api_round(api, req, &root);
     if (id != NULL) {
-        *id = status == CANOPY_OK && root != NULL ? j_i64(root, "id") : 0;
+        *id = status == CANOPY_OK && root != NULL ? canopy_api_ji64(root, "id") : 0;
     }
     cJSON_Delete(root);
     return status;
@@ -575,7 +576,7 @@ int canopy_api_room_rename(canopy_api *api, int64_t id, const char *name)
     cJSON_AddStringToObject(req, "op", "rooms.rename");
     cJSON_AddNumberToObject(req, "id", (double)id);
     cJSON_AddStringToObject(req, "name", name == NULL ? "" : name);
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_room_volume(canopy_api *api, int64_t id, double cubic_feet, int has_volume)
@@ -586,7 +587,7 @@ int canopy_api_room_volume(canopy_api *api, int64_t id, double cubic_feet, int h
     if (has_volume) {
         cJSON_AddNumberToObject(req, "cubic_feet", cubic_feet);
     }
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_room_active(canopy_api *api, int64_t room_id, int64_t batch_id)
@@ -595,7 +596,7 @@ int canopy_api_room_active(canopy_api *api, int64_t room_id, int64_t batch_id)
     cJSON_AddStringToObject(req, "op", "rooms.active");
     cJSON_AddNumberToObject(req, "room_id", (double)room_id);
     cJSON_AddNumberToObject(req, "batch_id", (double)batch_id);
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_zones(canopy_api *api, int64_t room_id, canopy_zone *out, int cap, int *count)
@@ -603,7 +604,7 @@ int canopy_api_zones(canopy_api *api, int64_t room_id, canopy_zone *out, int cap
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "zones.list");
     cJSON_AddNumberToObject(req, "room_id", (double)room_id);
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_zone);
+    return canopy_api_list(api, req, out, (int)sizeof *out, cap, count, parse_zone);
 }
 
 int canopy_api_zone_create(canopy_api *api, int64_t room_id, const char *name, double area_ft2, int has_area, double watts,
@@ -621,9 +622,9 @@ int canopy_api_zone_create(canopy_api *api, int64_t room_id, const char *name, d
     if (has_watts) {
         cJSON_AddNumberToObject(req, "watts", watts);
     }
-    status = api_round(api, req, &root);
+    status = canopy_api_round(api, req, &root);
     if (id != NULL) {
-        *id = status == CANOPY_OK && root != NULL ? j_i64(root, "id") : 0;
+        *id = status == CANOPY_OK && root != NULL ? canopy_api_ji64(root, "id") : 0;
     }
     cJSON_Delete(root);
     return status;
@@ -635,7 +636,7 @@ int canopy_api_zone_rename(canopy_api *api, int64_t id, const char *name)
     cJSON_AddStringToObject(req, "op", "zones.rename");
     cJSON_AddNumberToObject(req, "id", (double)id);
     cJSON_AddStringToObject(req, "name", name == NULL ? "" : name);
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_zone_load(canopy_api *api, int64_t id, double area_ft2, int has_area, double watts, int has_watts)
@@ -649,7 +650,7 @@ int canopy_api_zone_load(canopy_api *api, int64_t id, double area_ft2, int has_a
     if (has_watts) {
         cJSON_AddNumberToObject(req, "watts", watts);
     }
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_batches(canopy_api *api, int64_t zone_id, canopy_batch *out, int cap, int *count)
@@ -657,7 +658,7 @@ int canopy_api_batches(canopy_api *api, int64_t zone_id, canopy_batch *out, int 
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "batches.list");
     cJSON_AddNumberToObject(req, "zone_id", (double)zone_id);
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_batch);
+    return canopy_api_list(api, req, out, (int)sizeof *out, cap, count, parse_batch);
 }
 
 int canopy_api_batch_save(canopy_api *api, canopy_batch *batch)
@@ -689,7 +690,7 @@ int canopy_api_batch_save(canopy_api *api, canopy_batch *batch)
     cJSON_AddNumberToObject(req, "reservoir", shown);
     cJSON_AddNumberToObject(req, "extras_mask", batch->extras_mask);
     cJSON_AddNumberToObject(req, "media", batch->media);
-    status = api_round(api, req, &root);
+    status = canopy_api_round(api, req, &root);
     saved = root == NULL ? NULL : cJSON_GetObjectItemCaseSensitive(root, "batch");
     if (status == CANOPY_OK && saved != NULL) {
         parse_batch(saved, batch);
@@ -707,7 +708,7 @@ int canopy_api_plants(canopy_api *api, int64_t batch_id, const char *prefix, can
     } else {
         cJSON_AddNumberToObject(req, "batch_id", (double)batch_id);
     }
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_plant);
+    return canopy_api_list(api, req, out, (int)sizeof *out, cap, count, parse_plant);
 }
 
 int canopy_api_plant_save(canopy_api *api, canopy_plant *plant)
@@ -737,7 +738,7 @@ int canopy_api_plant_save(canopy_api *api, canopy_plant *plant)
     if (plant->origin_unix > 0) {
         cJSON_AddNumberToObject(req, "origin_unix", (double)plant->origin_unix);
     }
-    status = api_round(api, req, &root);
+    status = canopy_api_round(api, req, &root);
     saved = root == NULL ? NULL : cJSON_GetObjectItemCaseSensitive(root, "plant");
     if (status == CANOPY_OK && saved != NULL) {
         parse_plant(saved, plant);
@@ -751,7 +752,7 @@ int canopy_api_tasks(canopy_api *api, int64_t room_id, canopy_task *out, int cap
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "tasks.list");
     cJSON_AddNumberToObject(req, "room_id", (double)room_id);
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_task);
+    return canopy_api_list(api, req, out, (int)sizeof *out, cap, count, parse_task);
 }
 
 int canopy_api_task_add(canopy_api *api, int64_t zone_id, const char *title, int minutes, int64_t due_unix, int64_t *id)
@@ -766,9 +767,9 @@ int canopy_api_task_add(canopy_api *api, int64_t zone_id, const char *title, int
     if (due_unix > 0) {
         cJSON_AddNumberToObject(req, "due_unix", (double)due_unix);
     }
-    status = api_round(api, req, &root);
+    status = canopy_api_round(api, req, &root);
     if (id != NULL) {
-        *id = status == CANOPY_OK && root != NULL ? j_i64(root, "id") : 0;
+        *id = status == CANOPY_OK && root != NULL ? canopy_api_ji64(root, "id") : 0;
     }
     cJSON_Delete(root);
     return status;
@@ -779,7 +780,7 @@ int canopy_api_task_complete(canopy_api *api, int64_t id)
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "tasks.complete");
     cJSON_AddNumberToObject(req, "id", (double)id);
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_mix_preview(canopy_api *api, int64_t batch_id, canopy_mix_view *view)
@@ -796,12 +797,12 @@ int canopy_api_mix_preview(canopy_api *api, int64_t batch_id, canopy_mix_view *v
     memset(view, 0, sizeof *view);
     cJSON_AddStringToObject(req, "op", "mix.preview");
     cJSON_AddNumberToObject(req, "batch_id", (double)batch_id);
-    status = api_round(api, req, &root);
+    status = canopy_api_round(api, req, &root);
     if (root != NULL) {
-        view->week = j_int(root, "week");
-        j_has(root, "display_volume", &view->display_volume);
-        view->metric = j_int(root, "metric");
-        snprintf(view->order_note, sizeof view->order_note, "%s", j_str(root, "order_note"));
+        view->week = canopy_api_jint(root, "week");
+        canopy_api_jhas(root, "display_volume", &view->display_volume);
+        view->metric = canopy_api_jint(root, "metric");
+        snprintf(view->order_note, sizeof view->order_note, "%s", canopy_api_jstr(root, "order_note"));
         snprintf(view->conflict, sizeof view->conflict, "%s", api->message);
         rows = cJSON_GetObjectItemCaseSensitive(root, "rows");
         if (cJSON_IsArray(rows)) {
@@ -809,9 +810,9 @@ int canopy_api_mix_preview(canopy_api *api, int64_t batch_id, canopy_mix_view *v
                 if (i >= CANOPY_MIX_LINES) {
                     break;
                 }
-                snprintf(view->lines[i].name, sizeof view->lines[i].name, "%s", j_str(item, "name"));
-                j_has(item, "total_ml", &view->lines[i].total_ml);
-                j_has(item, "ml_per_gal", &view->lines[i].ml_per_gal);
+                snprintf(view->lines[i].name, sizeof view->lines[i].name, "%s", canopy_api_jstr(item, "name"));
+                canopy_api_jhas(item, "total_ml", &view->lines[i].total_ml);
+                canopy_api_jhas(item, "ml_per_gal", &view->lines[i].ml_per_gal);
                 i++;
             }
         }
@@ -826,7 +827,7 @@ int canopy_api_mix_save(canopy_api *api, int64_t batch_id)
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "mix.save");
     cJSON_AddNumberToObject(req, "batch_id", (double)batch_id);
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_mixes(canopy_api *api, int64_t batch_id, canopy_mix_record *out, int cap, int *count)
@@ -834,7 +835,7 @@ int canopy_api_mixes(canopy_api *api, int64_t batch_id, canopy_mix_record *out, 
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "mix.list");
     cJSON_AddNumberToObject(req, "batch_id", (double)batch_id);
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_mix);
+    return canopy_api_list(api, req, out, (int)sizeof *out, cap, count, parse_mix);
 }
 
 int canopy_api_irrigation_save(canopy_api *api, int64_t zone_id, const canopy_irrigation_entry *entry)
@@ -866,7 +867,7 @@ int canopy_api_irrigation_save(canopy_api *api, int64_t zone_id, const canopy_ir
     if (entry->has_out_ph) {
         cJSON_AddNumberToObject(req, "out_ph", entry->out_ph);
     }
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_irrigations(canopy_api *api, int64_t zone_id, canopy_irrigation_row *out, int cap, int *count)
@@ -874,7 +875,7 @@ int canopy_api_irrigations(canopy_api *api, int64_t zone_id, canopy_irrigation_r
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "irrigation.list");
     cJSON_AddNumberToObject(req, "zone_id", (double)zone_id);
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_irr);
+    return canopy_api_list(api, req, out, (int)sizeof *out, cap, count, parse_irr);
 }
 
 int canopy_api_harvest_save(canopy_api *api, int64_t batch_id, int has_wet, double wet_g, int has_dry, double dry_g,
@@ -892,7 +893,7 @@ int canopy_api_harvest_save(canopy_api *api, int64_t batch_id, int has_wet, doub
     if (has_waste) {
         cJSON_AddNumberToObject(req, "waste_g", waste_g);
     }
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_harvests(canopy_api *api, int64_t batch_id, canopy_harvest *out, int cap, int *count)
@@ -900,7 +901,7 @@ int canopy_api_harvests(canopy_api *api, int64_t batch_id, canopy_harvest *out, 
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "harvest.list");
     cJSON_AddNumberToObject(req, "batch_id", (double)batch_id);
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_harvest);
+    return canopy_api_list(api, req, out, (int)sizeof *out, cap, count, parse_harvest);
 }
 
 int canopy_api_scout_save(canopy_api *api, int64_t zone_id, int64_t plant_id, const char *label, int severity,
@@ -917,20 +918,7 @@ int canopy_api_scout_save(canopy_api *api, int64_t zone_id, int64_t plant_id, co
     cJSON_AddStringToObject(req, "label", label == NULL ? "" : label);
     cJSON_AddNumberToObject(req, "severity", severity);
     cJSON_AddStringToObject(req, "action", action == NULL ? "" : action);
-    return api_round(api, req, NULL);
-}
-
-int canopy_api_scouts(canopy_api *api, int64_t zone_id, int64_t plant_id, canopy_scout *out, int cap, int *count)
-{
-    cJSON *req = cJSON_CreateObject();
-    cJSON_AddStringToObject(req, "op", "scout.list");
-    if (zone_id > 0) {
-        cJSON_AddNumberToObject(req, "zone_id", (double)zone_id);
-    }
-    if (plant_id > 0) {
-        cJSON_AddNumberToObject(req, "plant_id", (double)plant_id);
-    }
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_scout);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_climate(canopy_api *api, int64_t room_id, canopy_climate_view *view)
@@ -944,24 +932,24 @@ int canopy_api_climate(canopy_api *api, int64_t room_id, canopy_climate_view *vi
     memset(view, 0, sizeof *view);
     cJSON_AddStringToObject(req, "op", "climate.read");
     cJSON_AddNumberToObject(req, "room_id", (double)room_id);
-    status = api_round(api, req, &root);
+    status = canopy_api_round(api, req, &root);
     if (root != NULL) {
-        view->has_temp = j_int(root, "has_temp");
-        j_has(root, "temp", &view->temp);
-        view->has_rh = j_int(root, "has_rh");
-        j_has(root, "rh", &view->rh);
-        view->has_leaf = j_int(root, "has_leaf");
-        j_has(root, "leaf", &view->leaf);
-        view->has_co2 = j_int(root, "has_co2");
-        j_has(root, "co2", &view->co2);
-        view->has_ppfd = j_int(root, "has_ppfd");
-        j_has(root, "ppfd", &view->ppfd);
-        view->has_vpd = j_int(root, "has_vpd");
-        j_has(root, "vpd", &view->vpd);
-        view->out_of_band = j_int(root, "out_of_band");
-        view->week = j_int(root, "week");
-        view->metric = j_int(root, "metric");
-        snprintf(view->text, sizeof view->text, "%s", j_str(root, "text"));
+        view->has_temp = canopy_api_jint(root, "has_temp");
+        canopy_api_jhas(root, "temp", &view->temp);
+        view->has_rh = canopy_api_jint(root, "has_rh");
+        canopy_api_jhas(root, "rh", &view->rh);
+        view->has_leaf = canopy_api_jint(root, "has_leaf");
+        canopy_api_jhas(root, "leaf", &view->leaf);
+        view->has_co2 = canopy_api_jint(root, "has_co2");
+        canopy_api_jhas(root, "co2", &view->co2);
+        view->has_ppfd = canopy_api_jint(root, "has_ppfd");
+        canopy_api_jhas(root, "ppfd", &view->ppfd);
+        view->has_vpd = canopy_api_jint(root, "has_vpd");
+        canopy_api_jhas(root, "vpd", &view->vpd);
+        view->out_of_band = canopy_api_jint(root, "out_of_band");
+        view->week = canopy_api_jint(root, "week");
+        view->metric = canopy_api_jint(root, "metric");
+        snprintf(view->text, sizeof view->text, "%s", canopy_api_jstr(root, "text"));
     }
     cJSON_Delete(root);
     return status;
@@ -977,26 +965,14 @@ int canopy_api_climate_log(canopy_api *api, int64_t room_id, int64_t zone_id, in
     }
     cJSON_AddNumberToObject(req, "role", role);
     cJSON_AddNumberToObject(req, "value", display_value);
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_packages(canopy_api *api, canopy_package *out, int cap, int *count)
 {
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "packages.list");
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_package);
-}
-
-int canopy_api_package_save(canopy_api *api, const char *name, double size_ml, int has_price, double price)
-{
-    cJSON *req = cJSON_CreateObject();
-    cJSON_AddStringToObject(req, "op", "packages.save");
-    cJSON_AddStringToObject(req, "name", name == NULL ? "" : name);
-    cJSON_AddNumberToObject(req, "size_ml", size_ml);
-    if (has_price) {
-        cJSON_AddNumberToObject(req, "price", price);
-    }
-    return api_round(api, req, NULL);
+    return canopy_api_list(api, req, out, (int)sizeof *out, cap, count, parse_package);
 }
 
 int canopy_api_cost(canopy_api *api, int64_t batch_id, canopy_cost_view *view)
@@ -1010,21 +986,21 @@ int canopy_api_cost(canopy_api *api, int64_t batch_id, canopy_cost_view *view)
     memset(view, 0, sizeof *view);
     cJSON_AddStringToObject(req, "op", "cost.read");
     cJSON_AddNumberToObject(req, "batch_id", (double)batch_id);
-    status = api_round(api, req, &root);
+    status = canopy_api_round(api, req, &root);
     if (root != NULL) {
-        snprintf(view->text, sizeof view->text, "%s", j_str(root, "text"));
-        view->has_cost = j_int(root, "has_cost");
-        view->blank = j_int(root, "blank");
-        j_has(root, "amount", &view->amount);
-        view->has_dry = j_int(root, "has_dry");
-        j_has(root, "dry_g", &view->dry_g);
-        view->has_per_plant = j_int(root, "has_per_plant");
-        j_has(root, "g_per_plant", &view->g_per_plant);
-        view->has_per_ft2 = j_int(root, "has_per_ft2");
-        j_has(root, "g_per_ft2", &view->g_per_ft2);
-        view->has_per_watt = j_int(root, "has_per_watt");
-        j_has(root, "g_per_watt", &view->g_per_watt);
-        view->week = j_int(root, "week");
+        snprintf(view->text, sizeof view->text, "%s", canopy_api_jstr(root, "text"));
+        view->has_cost = canopy_api_jint(root, "has_cost");
+        view->blank = canopy_api_jint(root, "blank");
+        canopy_api_jhas(root, "amount", &view->amount);
+        view->has_dry = canopy_api_jint(root, "has_dry");
+        canopy_api_jhas(root, "dry_g", &view->dry_g);
+        view->has_per_plant = canopy_api_jint(root, "has_per_plant");
+        canopy_api_jhas(root, "g_per_plant", &view->g_per_plant);
+        view->has_per_ft2 = canopy_api_jint(root, "has_per_ft2");
+        canopy_api_jhas(root, "g_per_ft2", &view->g_per_ft2);
+        view->has_per_watt = canopy_api_jint(root, "has_per_watt");
+        canopy_api_jhas(root, "g_per_watt", &view->g_per_watt);
+        view->week = canopy_api_jint(root, "week");
     }
     cJSON_Delete(root);
     return status;
@@ -1036,34 +1012,9 @@ int canopy_api_units(canopy_api *api, int unit_metric)
     int status;
     cJSON_AddStringToObject(req, "op", "units.set");
     cJSON_AddNumberToObject(req, "unit_metric", unit_metric);
-    status = api_round(api, req, NULL);
+    status = canopy_api_round(api, req, NULL);
     if (status == CANOPY_OK) {
         api->unit_metric = unit_metric ? 1 : 0;
-    }
-    return status;
-}
-
-int canopy_api_rates(canopy_api *api, int has_hourly, double hourly_rate, int has_kwh, double kwh_rate)
-{
-    cJSON *req = cJSON_CreateObject();
-    int status;
-    cJSON_AddStringToObject(req, "op", "rates.set");
-    if (has_hourly) {
-        cJSON_AddNumberToObject(req, "hourly_rate", hourly_rate);
-    }
-    if (has_kwh) {
-        cJSON_AddNumberToObject(req, "kwh_rate", kwh_rate);
-    }
-    status = api_round(api, req, NULL);
-    if (status == CANOPY_OK) {
-        if (has_hourly) {
-            api->has_hourly = 1;
-            api->hourly_rate = hourly_rate;
-        }
-        if (has_kwh) {
-            api->has_kwh = 1;
-            api->kwh_rate = kwh_rate;
-        }
     }
     return status;
 }
@@ -1072,7 +1023,7 @@ int canopy_api_operators(canopy_api *api, canopy_operator *out, int cap, int *co
 {
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "operators.list");
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_operator);
+    return canopy_api_list(api, req, out, (int)sizeof *out, cap, count, parse_operator);
 }
 
 int canopy_api_operator_add(canopy_api *api, const char *name, const char *pin, int role)
@@ -1082,16 +1033,7 @@ int canopy_api_operator_add(canopy_api *api, const char *name, const char *pin, 
     cJSON_AddStringToObject(req, "name", name == NULL ? "" : name);
     cJSON_AddStringToObject(req, "pin", pin == NULL ? "" : pin);
     cJSON_AddNumberToObject(req, "role", role);
-    return api_round(api, req, NULL);
-}
-
-int canopy_api_operator_role(canopy_api *api, int64_t id, int role)
-{
-    cJSON *req = cJSON_CreateObject();
-    cJSON_AddStringToObject(req, "op", "operators.role");
-    cJSON_AddNumberToObject(req, "id", (double)id);
-    cJSON_AddNumberToObject(req, "role", role);
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_operator_pin(canopy_api *api, int64_t id, const char *pin)
@@ -1100,14 +1042,7 @@ int canopy_api_operator_pin(canopy_api *api, int64_t id, const char *pin)
     cJSON_AddStringToObject(req, "op", "operators.pin");
     cJSON_AddNumberToObject(req, "id", (double)id);
     cJSON_AddStringToObject(req, "pin", pin == NULL ? "" : pin);
-    return api_round(api, req, NULL);
-}
-
-int canopy_api_alerts(canopy_api *api, canopy_alert *out, int cap, int *count)
-{
-    cJSON *req = cJSON_CreateObject();
-    cJSON_AddStringToObject(req, "op", "alerts.list");
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_alert);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_alert_ack(canopy_api *api, int64_t id)
@@ -1115,14 +1050,14 @@ int canopy_api_alert_ack(canopy_api *api, int64_t id)
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "alerts.ack");
     cJSON_AddNumberToObject(req, "id", (double)id);
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_entities(canopy_api *api, canopy_entity *out, int cap, int *count)
 {
     cJSON *req = cJSON_CreateObject();
     cJSON_AddStringToObject(req, "op", "entities.list");
-    return list_op(api, req, out, (int)sizeof *out, cap, count, parse_entity);
+    return canopy_api_list(api, req, out, (int)sizeof *out, cap, count, parse_entity);
 }
 
 int canopy_api_entity_map(canopy_api *api, const canopy_entity *entity)
@@ -1139,7 +1074,7 @@ int canopy_api_entity_map(canopy_api *api, const canopy_entity *entity)
     cJSON_AddNumberToObject(req, "zone_id", (double)entity->zone_id);
     cJSON_AddNumberToObject(req, "writable", entity->writable);
     cJSON_AddNumberToObject(req, "ec_kind", entity->ec_kind);
-    return api_round(api, req, NULL);
+    return canopy_api_round(api, req, NULL);
 }
 
 int canopy_api_arm(canopy_api *api, const char *pin)
@@ -1148,7 +1083,7 @@ int canopy_api_arm(canopy_api *api, const char *pin)
     int status;
     cJSON_AddStringToObject(req, "op", "command.arm");
     cJSON_AddStringToObject(req, "pin", pin == NULL ? "" : pin);
-    status = api_round(api, req, NULL);
+    status = canopy_api_round(api, req, NULL);
     api->armed = status == CANOPY_OK;
     return status;
 }
@@ -1162,7 +1097,7 @@ int canopy_api_command(canopy_api *api, const char *entity_id, const char *domai
     cJSON_AddStringToObject(req, "domain", domain == NULL ? "" : domain);
     cJSON_AddStringToObject(req, "service", service == NULL ? "" : service);
     cJSON_AddStringToObject(req, "value", value == NULL ? "" : value);
-    status = api_round(api, req, NULL);
+    status = canopy_api_round(api, req, NULL);
     api->armed = 0;
     return status;
 }
@@ -1173,11 +1108,11 @@ int canopy_api_backup(canopy_api *api, char *path, int cap)
     cJSON *root = NULL;
     int status;
     cJSON_AddStringToObject(req, "op", "backup.create");
-    status = api_round(api, req, &root);
+    status = canopy_api_round(api, req, &root);
     if (path != NULL && cap > 0) {
         path[0] = '\0';
         if (status == CANOPY_OK && root != NULL) {
-            snprintf(path, (size_t)cap, "%s", j_str(root, "path"));
+            snprintf(path, (size_t)cap, "%s", canopy_api_jstr(root, "path"));
         }
     }
     cJSON_Delete(root);

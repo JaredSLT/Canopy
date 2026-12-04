@@ -60,13 +60,14 @@ int canopy_repo_task_for_zone(sqlite3 *db, int64_t zone_id, canopy_task *out, in
 int canopy_repo_task_open(sqlite3 *db, int64_t room_id, canopy_task *out, int cap, int *count);
 
 int canopy_repo_scout_insert(sqlite3 *db, const canopy_scout *in, int64_t *id);
-int canopy_repo_scout_list(sqlite3 *db, int64_t zone_id, int64_t plant_id, canopy_scout *out, int cap, int *count);
+int canopy_repo_scout_list(sqlite3 *db, int64_t zone_id, int64_t plant_id, int zone_only, canopy_scout *out, int cap,
+                           int *count);
 int canopy_repo_harvest_insert(sqlite3 *db, const canopy_harvest *in, int64_t *id);
 int canopy_repo_harvest_dry_total(sqlite3 *db, int64_t batch_id, double *grams, int *has);
 int canopy_repo_harvest_list(sqlite3 *db, int64_t batch_id, canopy_harvest *out, int cap, int *count);
 
 int canopy_repo_alert_insert(sqlite3 *db, int64_t entity_row, int64_t unix_ms, const char *message, int64_t *id);
-int canopy_repo_alert_open(sqlite3 *db, canopy_alert *out, int cap, int *count);
+int canopy_repo_alert_open(sqlite3 *db, int64_t room_id, canopy_alert *out, int cap, int *count, int *truncated);
 int canopy_repo_alert_ack(sqlite3 *db, int64_t id);
 
 int canopy_repo_entity_upsert(sqlite3 *db, const canopy_entity *in, int64_t *id);

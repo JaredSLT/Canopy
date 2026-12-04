@@ -230,9 +230,10 @@ static int bind_scout_insert(void *ctx, const canopy_scout *in, int64_t *id)
     return canopy_repo_scout_insert((sqlite3 *)ctx, in, id);
 }
 
-static int bind_scout_list(void *ctx, int64_t zone_id, int64_t plant_id, canopy_scout *out, int cap, int *count)
+static int bind_scout_list(void *ctx, int64_t zone_id, int64_t plant_id, int zone_only, canopy_scout *out, int cap,
+                           int *count)
 {
-    return canopy_repo_scout_list((sqlite3 *)ctx, zone_id, plant_id, out, cap, count);
+    return canopy_repo_scout_list((sqlite3 *)ctx, zone_id, plant_id, zone_only, out, cap, count);
 }
 
 static int bind_harvest_insert(void *ctx, const canopy_harvest *in, int64_t *id)
@@ -255,9 +256,9 @@ static int bind_alert_insert(void *ctx, int64_t entity_row, int64_t unix_ms, con
     return canopy_repo_alert_insert((sqlite3 *)ctx, entity_row, unix_ms, message, id);
 }
 
-static int bind_alert_open(void *ctx, canopy_alert *out, int cap, int *count)
+static int bind_alert_open(void *ctx, int64_t room_id, canopy_alert *out, int cap, int *count, int *truncated)
 {
-    return canopy_repo_alert_open((sqlite3 *)ctx, out, cap, count);
+    return canopy_repo_alert_open((sqlite3 *)ctx, room_id, out, cap, count, truncated);
 }
 
 static int bind_alert_ack(void *ctx, int64_t id)

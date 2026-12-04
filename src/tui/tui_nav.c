@@ -176,7 +176,16 @@ int tui_rooms(tui_app *app)
         snprintf(lines[shown], sizeof lines[shown], "All rooms");
         items[shown++] = lines[0];
         for (i = 0; i < count && shown < 64; i++) {
-            snprintf(lines[shown], sizeof lines[shown], "%s", rooms[i].name);
+            canopy_climate_view climate;
+            const char *band = "no reading";
+            if (canopy_api_climate(app->api, rooms[i].id, &climate) == CANOPY_OK) {
+                if (climate.out_of_band) {
+                    band = "out of band";
+                } else if (climate.has_vpd) {
+                    band = "in band";
+                }
+            }
+            snprintf(lines[shown], sizeof lines[shown], "%s \xE2\x80\x94 %s", rooms[i].name, band);
             items[shown] = lines[shown];
             shown++;
         }
@@ -396,10 +405,11 @@ int tui_alerts(tui_app *app)
         char lines[34][CANOPY_NOTE + 32];
         const char *items[34];
         int count = 0;
+        int truncated = 0;
         int n = 0;
         int i;
         int choice;
-        int rc = tui_check(app, canopy_api_alerts(app->api, rows, 32, &count));
+        int rc = tui_check(app, canopy_api_alerts(app->api, app->room_id, rows, 32, &count, &truncated));
         if (rc == TUI_PICK_LOCK) {
             return TUI_LOCK;
         }
@@ -415,6 +425,8 @@ int tui_alerts(tui_app *app)
         }
         if (n == 0) {
             items[n++] = "No open alerts.";
+        } else if (truncated) {
+            items[n++] = "32 alerts shown. Older open alerts are not listed.";
         }
         items[n++] = "Back";
         choice = tui_pick(app, "Alerts", items, n);
@@ -570,11 +582,38 @@ int tui_tasks(tui_app *app)
     }
 }
 
+static int push_cost_line(char lines[][CANOPY_ACT_MSG], const char **items, int n, const char *text)
+{
+    const char *cursor = text == NULL ? "" : text;
+    if (cursor[0] == '\0' || n >= 8) {
+        return n;
+    }
+    for (;;) {
+        const char *nl = strchr(cursor, '\n');
+        size_t len = nl != NULL ? (size_t)(nl - cursor) : strlen(cursor);
+        if (len >= CANOPY_ACT_MSG) {
+            len = CANOPY_ACT_MSG - 1;
+        }
+        memcpy(lines[n], cursor, len);
+        lines[n][len] = '\0';
+        items[n] = lines[n];
+        n++;
+        if (nl == NULL || cursor[len] == '\0' || n >= 8) {
+            break;
+        }
+        cursor = nl + 1;
+        if (cursor[0] == '\0') {
+            break;
+        }
+    }
+    return n;
+}
+
 int tui_cost(tui_app *app)
 {
     canopy_cost_view view;
-    char lines[8][CANOPY_ACT_MSG + 8];
-    const char *items[8];
+    char lines[12][CANOPY_ACT_MSG];
+    const char *items[12];
     int n = 0;
     int zone_rc;
     int rc;
@@ -593,8 +632,7 @@ int tui_cost(tui_app *app)
     if (rc != 0) {
         return TUI_BACK;
     }
-    snprintf(lines[n], sizeof lines[n], "%s", view.text);
-    items[n++] = lines[0];
+    n = push_cost_line(lines, items, n, view.text);
     if (view.has_dry) {
         snprintf(lines[n], sizeof lines[n], "Dry weight %.0f g", view.dry_g);
         items[n] = lines[n];

@@ -222,7 +222,8 @@ static int fake_harvest_list(void *ctx, int64_t batch_id, canopy_harvest *out, i
     return CANOPY_OK;
 }
 
-static int fake_scout_list(void *ctx, int64_t zone_id, int64_t plant_id, canopy_scout *out, int cap, int *count)
+static int fake_scout_list(void *ctx, int64_t zone_id, int64_t plant_id, int zone_only, canopy_scout *out, int cap,
+                           int *count)
 {
     fake_store *s = ctx;
     int i;
@@ -232,10 +233,12 @@ static int fake_scout_list(void *ctx, int64_t zone_id, int64_t plant_id, canopy_
     }
     for (i = 0; i < s->scout_n; i++) {
         int place;
-        if (zone_id != 0 && s->scouts[i].zone_id != zone_id) {
-            continue;
-        }
-        if (plant_id != 0 && s->scouts[i].plant_id != plant_id) {
+        if (zone_only) {
+            if (s->scouts[i].zone_id != zone_id || s->scouts[i].plant_id != 0) {
+                continue;
+            }
+        } else if ((zone_id != 0 && s->scouts[i].zone_id != zone_id)
+                   || (plant_id != 0 && s->scouts[i].plant_id != plant_id)) {
             continue;
         }
         if (n < cap) {

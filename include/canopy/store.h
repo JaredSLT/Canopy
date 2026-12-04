@@ -61,13 +61,14 @@ typedef struct canopy_store {
     int (*task_open)(void *ctx, int64_t room_id, canopy_task *out, int cap, int *count);
 
     int (*scout_insert)(void *ctx, const canopy_scout *in, int64_t *id);
-    int (*scout_list)(void *ctx, int64_t zone_id, int64_t plant_id, canopy_scout *out, int cap, int *count);
+    int (*scout_list)(void *ctx, int64_t zone_id, int64_t plant_id, int zone_only, canopy_scout *out, int cap,
+                      int *count);
     int (*harvest_insert)(void *ctx, const canopy_harvest *in, int64_t *id);
     int (*harvest_dry_total)(void *ctx, int64_t batch_id, double *grams, int *has);
     int (*harvest_list)(void *ctx, int64_t batch_id, canopy_harvest *out, int cap, int *count);
 
     int (*alert_insert)(void *ctx, int64_t entity_row, int64_t unix_ms, const char *message, int64_t *id);
-    int (*alert_open)(void *ctx, canopy_alert *out, int cap, int *count);
+    int (*alert_open)(void *ctx, int64_t room_id, canopy_alert *out, int cap, int *count, int *truncated);
     int (*alert_ack)(void *ctx, int64_t id);
 
     int (*entity_upsert)(void *ctx, const canopy_entity *in, int64_t *id);

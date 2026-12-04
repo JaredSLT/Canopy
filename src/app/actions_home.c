@@ -25,6 +25,10 @@ int canopy_act_cost(canopy_store *store, const canopy_operator *actor, canopy_cl
     canopy_cost_part parts[40];
     canopy_cost_part labor;
     canopy_cost_part energy;
+    double nutrient_amt = 0.0;
+    int show_nutrient = 0;
+    int show_labor = 0;
+    int show_energy = 0;
     canopy_cost_total total;
     canopy_plant plants[64];
     canopy_yield yield;
@@ -47,6 +51,8 @@ int canopy_act_cost(canopy_store *store, const canopy_operator *actor, canopy_cl
         return CANOPY_ERR_NOT_FOUND;
     }
     memset(view, 0, sizeof(*view));
+    memset(&labor, 0, sizeof labor);
+    memset(&energy, 0, sizeof energy);
     now = canopy_act_now(clock);
     if (now == 0) {
         now = batch.start_unix;
@@ -66,6 +72,9 @@ int canopy_act_cost(canopy_store *store, const canopy_operator *actor, canopy_cl
         parts[part_n].amount = mixes[i].cost >= 0.0 ? mixes[i].cost : 0.0;
         if (!parts[part_n].has_price) {
             blank = 1;
+        } else {
+            show_nutrient = 1;
+            nutrient_amt += mixes[i].cost;
         }
         part_n++;
     }
@@ -79,8 +88,8 @@ int canopy_act_cost(canopy_store *store, const canopy_operator *actor, canopy_cl
     }
     if (minutes > 0 && part_n < 40 && canopy_labor_cost(minutes, actor->has_hourly, actor->hourly_rate, &labor) == 0) {
         parts[part_n++] = labor;
-        if (labor.included && !labor.has_price) {
-            blank = 1;
+        if (labor.included) {
+            show_labor = 1;
         }
     }
     if (canopy_gh_lookup(batch.recipe_source, batch.strength, week) != NULL) {
@@ -91,6 +100,9 @@ int canopy_act_cost(canopy_store *store, const canopy_operator *actor, canopy_cl
         && store->zone_by_id(store->ctx, batch.zone_id, &zone) == CANOPY_OK && zone.has_watts && part_n < 40
         && canopy_energy_cost(zone.watts, (double)hours, days, actor->has_kwh, actor->kwh_rate, &energy) == 0) {
         parts[part_n++] = energy;
+        if (energy.included) {
+            show_energy = 1;
+        }
     }
     total = canopy_batch_cost_sum(parts, part_n);
     view->blank = blank;
@@ -122,12 +134,27 @@ int canopy_act_cost(canopy_store *store, const canopy_operator *actor, canopy_cl
             view->g_per_watt = yield.g_per_watt;
         }
     }
-    if (view->has_cost) {
-        snprintf(view->text, sizeof view->text, "Cost $%.2f.", view->amount);
-    } else if (blank) {
+    if (blank) {
         canopy_copy(view->text, sizeof view->text, "Cost stays blank until every used price is set.");
-    } else {
+    } else if (!view->has_cost) {
         canopy_copy(view->text, sizeof view->text, "No cost yet.");
+    } else {
+        int used = 0;
+        if (show_nutrient) {
+            used += snprintf(view->text + used, sizeof view->text - (size_t)used, "Nutrients $%.2f", nutrient_amt);
+        }
+        if (show_labor && used < (int)sizeof view->text) {
+            used += snprintf(view->text + used, sizeof view->text - (size_t)used, "%sLabor $%.2f", used > 0 ? "\n" : "",
+                             labor.amount);
+        }
+        if (show_energy && used < (int)sizeof view->text) {
+            used += snprintf(view->text + used, sizeof view->text - (size_t)used, "%sEnergy $%.2f", used > 0 ? "\n" : "",
+                             energy.amount);
+        }
+        if (used < (int)sizeof view->text) {
+            snprintf(view->text + used, sizeof view->text - (size_t)used, "%sCost $%.2f.", used > 0 ? "\n" : "",
+                     view->amount);
+        }
     }
     canopy_act_say(msg, cap, view->text);
     return CANOPY_OK;
@@ -203,10 +230,9 @@ int canopy_act_climate(canopy_store *store, canopy_clock *clock, int64_t room_id
 }
 
 int canopy_act_package_save(canopy_store *store, const canopy_operator *actor, const char *name, double size_ml,
-                            int has_price, double price, char *msg, int cap)
+                            double remaining_ml, int has_price, double price, char *msg, int cap)
 {
     canopy_package pkg;
-    canopy_package existing;
     int status = canopy_act_need_log(actor, msg, cap);
     if (status != CANOPY_OK) {
         return status;
@@ -215,17 +241,14 @@ int canopy_act_package_save(canopy_store *store, const canopy_operator *actor, c
         canopy_act_say(msg, cap, "A bottle needs a name and a size in millilitres.");
         return CANOPY_ERR_ARG;
     }
+    if (remaining_ml < 0.0 || remaining_ml > size_ml) {
+        canopy_act_say(msg, cap, "Remaining millilitres must be from 0 through the bottle size.");
+        return CANOPY_ERR_ARG;
+    }
     memset(&pkg, 0, sizeof pkg);
     canopy_copy(pkg.product_key, sizeof pkg.product_key, name);
     pkg.size_ml = size_ml;
-    pkg.remaining_ml = size_ml;
-    if (store != NULL && store->package_by_product != NULL
-        && store->package_by_product(store->ctx, name, &existing) == CANOPY_OK) {
-        pkg.remaining_ml = existing.remaining_ml;
-        if (pkg.remaining_ml > pkg.size_ml) {
-            pkg.remaining_ml = pkg.size_ml;
-        }
-    }
+    pkg.remaining_ml = remaining_ml;
     pkg.has_price = has_price;
     pkg.price = price;
     if (store == NULL || store->package_upsert == NULL || store->package_upsert(store->ctx, &pkg, &pkg.id) != CANOPY_OK) {

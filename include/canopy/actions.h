@@ -131,7 +131,7 @@ int canopy_act_cost(canopy_store *store, const canopy_operator *actor, canopy_cl
 int canopy_act_climate(canopy_store *store, canopy_clock *clock, int64_t room_id, int unit_metric,
                        canopy_climate_view *view, char *msg, int cap);
 int canopy_act_package_save(canopy_store *store, const canopy_operator *actor, const char *name, double size_ml,
-                            int has_price, double price, char *msg, int cap);
+                            double remaining_ml, int has_price, double price, char *msg, int cap);
 int canopy_act_units(canopy_store *store, canopy_operator *actor, int unit_metric, char *msg, int cap);
 int canopy_act_rates(canopy_store *store, canopy_operator *actor, int has_hourly, double hourly_rate, int has_kwh,
                      double kwh_rate, char *msg, int cap);
